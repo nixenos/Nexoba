@@ -13,6 +13,7 @@ import com.github.k1rakishou.chan.core.manager.BookmarksManager.BookmarkChange.B
 import com.github.k1rakishou.chan.core.manager.BookmarksManager.BookmarkChange.BookmarksInitialized
 import com.github.k1rakishou.chan.core.manager.CurrentFocusedController
 import com.github.k1rakishou.chan.core.manager.HistoryNavigationManager
+import com.github.k1rakishou.chan.core.manager.ThreadAttachmentPrefetchManager
 import com.github.k1rakishou.chan.core.manager.ThreadDownloadManager
 import com.github.k1rakishou.chan.core.presenter.ThreadPresenter
 import com.github.k1rakishou.chan.features.download.thread.ThreadDownloaderSettingsController
@@ -73,6 +74,8 @@ open class ViewThreadController(
   lateinit var bookmarksManagerLazy: Lazy<BookmarksManager>
   @Inject
   lateinit var threadDownloadManagerLazy: Lazy<ThreadDownloadManager>
+  @Inject
+  lateinit var threadAttachmentPrefetchManagerLazy: Lazy<ThreadAttachmentPrefetchManager>
 
   private val historyNavigationManager: HistoryNavigationManager
     get() = historyNavigationManagerLazy.get()
@@ -80,6 +83,8 @@ open class ViewThreadController(
     get() = bookmarksManagerLazy.get()
   private val threadDownloadManager: ThreadDownloadManager
     get() = threadDownloadManagerLazy.get()
+  private val threadAttachmentPrefetchManager: ThreadAttachmentPrefetchManager
+    get() = threadAttachmentPrefetchManagerLazy.get()
 
   private var pinItemPinned = false
   private var threadDescriptor: ThreadDescriptor = startingThreadDescriptor
@@ -120,6 +125,24 @@ open class ViewThreadController(
         .filter { bookmarkChange: BookmarkChange? -> bookmarkChange !is BookmarksInitialized }
         .debounce(350.milliseconds)
         .collect { bookmarkChange -> updatePinIconStateIfNeeded(bookmarkChange) }
+    }
+
+    controllerScope.launch {
+      threadAttachmentPrefetchManager.toastEvents.collect { msg ->
+        showToast(msg)
+      }
+    }
+
+    controllerScope.launch {
+      currentChanDescriptorFlow
+        .filterNotNull()
+        .flatMapLatest { desc ->
+          val td = desc as? ThreadDescriptor ?: return@flatMapLatest kotlinx.coroutines.flow.emptyFlow()
+          threadAttachmentPrefetchManager.observeState(td)
+        }
+        .collect { state ->
+          updatePreloadMediaMenuItem(state)
+        }
     }
 
     controllerScope.launch {
@@ -291,8 +314,16 @@ open class ViewThreadController(
   override fun onShowPosts(chanDescriptor: ChanDescriptor) {
     super.onShowPosts(chanDescriptor)
 
-    setNavigationTitleFromDescriptor(chanDescriptor as ThreadDescriptor)
+    val td = chanDescriptor as ThreadDescriptor
+    setNavigationTitleFromDescriptor(td)
     setPinIconState(false)
+
+    val posts = buildList {
+      chanThreadManager.getChanThread(td)?.iteratePostsOrdered { post -> add(post) }
+    }
+    if (posts.isNotEmpty()) {
+      threadAttachmentPrefetchManager.onThreadPostsUpdated(td, posts)
+    }
   }
 
   override fun onShowError() {
@@ -652,6 +683,12 @@ open class ViewThreadController(
             onClick = { showAvailableArchivesList(postDescriptor = threadDescriptor.toOriginalPostDescriptor(), preview = false) }
           )
           withOverflowMenuItem(
+            id = ACTION_PRELOAD_MEDIA,
+            stringId = R.string.thread_preload_all_cached,
+            visible = false,
+            onClick = { onPreloadMediaClicked() }
+          )
+          withOverflowMenuItem(
             id = ACTION_OPEN_BROWSER,
             stringId = R.string.action_open_browser,
             onClick = { item -> openBrowserClicked(item) }
@@ -799,6 +836,56 @@ open class ViewThreadController(
     threadLayout.presenter.showRemovedPostsDialog()
   }
 
+  private fun updatePreloadMediaMenuItem(
+    state: ThreadAttachmentPrefetchManager.ThreadPrefetchUiState
+  ) {
+    toolbarState.findOverflowItem(ACTION_PRELOAD_MEDIA)?.let { item ->
+      if (state.totalCount == 0) {
+        item.updateVisibility(false)
+        return@let
+      }
+
+      item.updateVisibility(true)
+      val label = when {
+        state.isPreloading -> "Cancel preload (${state.formatRemainingLabel()})"
+        state.uncachedCount == 0 -> getString(R.string.thread_preload_all_cached)
+        else -> getString(
+          R.string.thread_preload_attachments_action,
+          state.uncachedCount,
+          state.formatRemainingLabel()
+        )
+      }
+      item.updateMenuText(label)
+    }
+  }
+
+  private fun onPreloadMediaClicked() {
+    val state = threadAttachmentPrefetchManager.observeState(threadDescriptor).value
+    if (state.isPreloading) {
+      dialogFactory.createSimpleConfirmationDialog(
+        context = context,
+        titleText = getString(R.string.thread_preload_cancel_title),
+        descriptionText = getString(R.string.thread_preload_cancel_description),
+        onPositiveButtonClickListener = {
+          threadAttachmentPrefetchManager.cancelPrefetch(threadDescriptor)
+        }
+      )
+      return
+    }
+
+    if (state.uncachedCount == 0) {
+      showToast(R.string.thread_preload_all_cached)
+      return
+    }
+
+    val posts = buildList {
+      chanThreadManager.getChanThread(threadDescriptor)?.iteratePostsOrdered { post -> add(post) }
+    }
+    if (posts.isNotEmpty()) {
+      threadAttachmentPrefetchManager.startManualPrefetch(threadDescriptor, posts)
+    }
+  }
+
   private fun openBrowserClicked(item: ToolbarMenuOverflowItem) {
     if (threadLayout.presenter.currentChanDescriptor == null) {
       showToast(R.string.cannot_open_in_browser_already_deleted)
@@ -869,6 +956,7 @@ open class ViewThreadController(
     private const val ACTION_SCROLL_TO_TOP = 9011
     private const val ACTION_SCROLL_TO_BOTTOM = 9012
     private const val ACTION_DOWNLOAD_THREAD = 9013
+    private const val ACTION_PRELOAD_MEDIA = 9014
 
     val threadControllerKey by lazy(LazyThreadSafetyMode.NONE) { ControllerKey(ViewThreadController::class.java.name) }
   }

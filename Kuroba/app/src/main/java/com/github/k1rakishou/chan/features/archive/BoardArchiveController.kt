@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -243,9 +243,9 @@ class BoardArchiveController(
           )
 
           if (index >= 0 && index < searchResults.size) {
-            Divider(
+            HorizontalDivider(
               modifier = Modifier.padding(horizontal = 2.dp),
-              color = chanTheme.dividerColorCompose,
+              color = chanTheme.outlineVariantCompose,
               thickness = 1.dp
             )
           }

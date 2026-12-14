@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -148,7 +149,9 @@ class HidingFloatingActionButton
   }
 
   override fun onThemeChanged() {
-    setBackgroundColor(themeEngine.chanTheme.accentColor)
+    val theme = themeEngine.chanTheme
+    setBackgroundColor(theme.primaryContainerColor)
+    imageTintList = android.content.res.ColorStateList.valueOf(theme.onPrimaryContainerColor)
   }
 
   override fun onAttachedToWindow() {
@@ -271,11 +274,14 @@ class HidingFloatingActionButton
     val offsetX = if (isChristmasToday || is4chanBirthdayToday) additionalPadding else 0
     val offsetY = if (isChristmasToday || is4chanBirthdayToday) additionalPadding else 0
 
-    val centerX = offsetX + (widthPx / 2f)
-    val centerY = offsetY + (heightPx / 2f)
+    val left = offsetX.toFloat()
+    val top = offsetY.toFloat()
+    val right = left + widthPx.toFloat()
+    val bottom = top + heightPx.toFloat()
+    val cornerRadius = dp(16f).toFloat()
 
     outlinePath.reset()
-    outlinePath.addCircle(centerX, centerY, widthPx / 2f, Path.Direction.CW)
+    outlinePath.addRoundRect(RectF(left, top, right, bottom), cornerRadius, cornerRadius, Path.Direction.CW)
     outlinePath.close()
   }
 

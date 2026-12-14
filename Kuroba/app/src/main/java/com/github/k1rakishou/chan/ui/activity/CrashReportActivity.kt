@@ -661,7 +661,7 @@ class CrashReportActivity :
 
   private suspend fun exportToBackup(context: Context) {
     val dateString = BACKUP_DATE_FORMAT.print(DateTime.now())
-    val exportFileName = "KurobaEx_v${BuildConfig.VERSION_CODE}_($dateString)_backup.zip"
+    val exportFileName = "Nexoba_v${BuildConfig.VERSION_CODE}_($dateString)_backup.zip"
 
     val result = suspendCancellableCoroutine<Result<Uri>> { cancellableContinuation ->
       fileChooser.openCreateFileDialog(
@@ -702,7 +702,7 @@ class CrashReportActivity :
   companion object {
     private const val TAG = "CrashReportActivity"
 
-    private const val ISSUES_LINK = "https://github.com/K1rakishou/Kuroba-Experimental/issues"
+    private const val ISSUES_LINK = "${BuildConfig.REPO_URL}/issues"
 
     private val BACKUP_DATE_FORMAT = DateTimeFormatterBuilder()
       .append(ISODateTimeFormat.date())

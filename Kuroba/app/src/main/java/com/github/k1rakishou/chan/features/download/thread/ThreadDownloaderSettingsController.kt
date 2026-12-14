@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,7 +48,6 @@ class ThreadDownloaderSettingsController(
     component.inject(this)
   }
 
-  @OptIn(ExperimentalMaterialApi::class)
   @Composable
   override fun BoxScope.BuildContent() {
     val chanTheme = LocalChanTheme.current
@@ -58,7 +57,8 @@ class ThreadDownloaderSettingsController(
         .wrapContentHeight()
         .width(320.dp)
         .align(Alignment.TopEnd),
-      color = chanTheme.backColorCompose,
+      shape = RoundedCornerShape(16.dp),
+      color = chanTheme.surfaceContainerHighCompose,
       onClick = { },
     ) {
       Column(

@@ -85,6 +85,10 @@ class StartActivityStartupHandlerHelper(
     this.startActivityCallbacks = startActivityCallbacks
   }
 
+  fun updateBrowseController(browseController: BrowseController) {
+    this.browseController = browseController
+  }
+
   fun onDestroy() {
     this.context = null
     this.browseController = null
@@ -468,7 +472,7 @@ class StartActivityStartupHandlerHelper(
     state: ChanState
   ): Pair<ChanDescriptor.ICatalogDescriptor?, ChanDescriptor.ThreadDescriptor?> {
     val catalogDescriptor = resolveChanDescriptor(state.board) as? ChanDescriptor.ICatalogDescriptor
-    val threadDescriptor = resolveChanDescriptor(state.thread) as? ChanDescriptor.ThreadDescriptor
+    val threadDescriptor = state.thread?.let { resolveChanDescriptor(it) as? ChanDescriptor.ThreadDescriptor }
 
     return Pair(catalogDescriptor, threadDescriptor)
   }

@@ -7,6 +7,8 @@ import android.content.Context
 import android.os.Bundle
 import android.os.StrictMode
 import android.os.SystemClock
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import com.github.k1rakishou.chan.core.AppDependenciesInitializer
 import com.github.k1rakishou.chan.core.di.component.application.ApplicationComponent
 import com.github.k1rakishou.chan.core.di.component.application.DaggerApplicationComponent
@@ -86,7 +88,8 @@ class Chan : Application(), ActivityLifecycleCallbacks {
       kurobaSettingsDatabase = kurobaSettingsDatabase,
       applicationSettingsInfo = ApplicationSettingsParameters(
         applicationId = BuildConfig.APPLICATION_ID,
-        isTablet = AppModuleAndroidUtils.isTablet,
+        isTabletProvider = { AppModuleAndroidUtils.isTablet },
+        isNarrowScreenProvider = { AppModuleAndroidUtils.isNarrowScreen },
         defaultFilterOrderName = PostsFilter.CatalogSortingOrder.BUMP.orderName,
         isDevBuild = AppModuleAndroidUtils.isDevBuild,
         isBetaBuild = AppModuleAndroidUtils.isBetaBuild,
@@ -208,6 +211,12 @@ class Chan : Application(), ActivityLifecycleCallbacks {
 
   private fun onCreateInternal() {
     registerActivityLifecycleCallbacks(this)
+    DynamicColors.applyToActivitiesIfAvailable(
+      this,
+      DynamicColorsOptions.Builder()
+        .setPrecondition { _, _ -> kurobaSettings.application.useMaterialYou.readBlocking() }
+        .build()
+    )
     applicationScope = CoroutineScope(job + Dispatchers.Main + CoroutineName("Chan") + coroutineExceptionHandler)
 
     val isDev = AppModuleAndroidUtils.isDevBuild

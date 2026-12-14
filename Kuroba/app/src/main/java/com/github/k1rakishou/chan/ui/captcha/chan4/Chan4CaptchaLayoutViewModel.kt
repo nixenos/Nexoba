@@ -1,8 +1,8 @@
 package com.github.k1rakishou.chan.ui.captcha.chan4
 
-import android.graphics.BitmapFactory
-import android.util.Base64
+import android.graphics.Bitmap
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,14 +24,16 @@ import com.github.k1rakishou.chan.core.site.sites.chan4.Chan4SiteSettings
 import com.github.k1rakishou.chan.core.usecase.LoadChan4CaptchaUseCase
 import com.github.k1rakishou.chan.features.webview.WebViewTaskResult
 import com.github.k1rakishou.chan.features.webview.task.AbstractWebViewTask
+import com.github.k1rakishou.chan.features.webview.task.Chan4HCaptchaWebViewTask
 import com.github.k1rakishou.chan.features.webview.task.SpurUsAntibotTask
 import com.github.k1rakishou.common.ModularResult
 import com.github.k1rakishou.common.StringUtils.asFormattedToken
 import com.github.k1rakishou.common.errorMessageOrClassName
 import com.github.k1rakishou.common.isCancellationException
-import com.github.k1rakishou.common.isNotNullNorEmpty
 import com.github.k1rakishou.core_logger.Logger
 import com.github.k1rakishou.model.data.descriptor.ChanDescriptor
+import com.github.k1rakishou.v2.KurobaSettings
+import com.github.k1rakishou.v2.parameters.CloudCaptchaSolverConsent
 import com.github.k1rakishou.v2.settings.KurobaMoshiSetting
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -49,16 +51,51 @@ import javax.inject.Inject
 
 class Chan4CaptchaLayoutViewModel(
   private val savedStateHandle: SavedStateHandle,
+  private val kurobaSettings: KurobaSettings,
   private val siteManager: SiteManager,
   private val loadChan4CaptchaUseCase: LoadChan4CaptchaUseCase,
   private val hapticFeedbackManager: HapticFeedbackManager,
   private val firewallBypassManager: FirewallBypassManager,
   private val chan4CaptchaNotifierManager: Chan4CaptchaNotifierManager,
   private val webViewTaskManager: WebViewTaskManager,
+  private val chan4CaptchaOrchestrator: Chan4CaptchaOrchestrator,
+  private val chan4CloudCaptchaSolver: Chan4CloudCaptchaSolver,
+  private val chan4CaptchaImageAligner: Chan4CaptchaImageAligner,
+  private val chan4CaptchaReuseCache: Chan4CaptchaReuseCache,
+  private val chan4SpamFilterDelayTracker: Chan4SpamFilterDelayTracker,
 ) : KurobaViewModel(), Chan4CaptchaNotifierManager.CaptchaViewModelCallbacks {
 
   private var activeJob: Job? = null
   private var captchaTtlUpdateJob: Job? = null
+  private var cloudSolveJob: Job? = null
+
+  private val _isCloudSolving = mutableStateOf(false)
+  val isCloudSolving: State<Boolean>
+    get() = _isCloudSolving
+
+  private val _cloudGuessConfidence = mutableStateOf<Double?>(null)
+  val cloudGuessConfidence: State<Double?>
+    get() = _cloudGuessConfidence
+
+  private val _collapsedTaskIndices = mutableStateOf<Set<Int>>(emptySet())
+  val collapsedTaskIndices: State<Set<Int>>
+    get() = _collapsedTaskIndices
+
+  private val _legacyTextAnswer = mutableStateOf("")
+  val legacyTextAnswer: State<String>
+    get() = _legacyTextAnswer
+
+  private val _legacySlideOffset = mutableIntStateOf(0)
+  val legacySlideOffset: State<Int>
+    get() = _legacySlideOffset
+
+  private val _legacyCompositeBitmap = mutableStateOf<ImageBitmap?>(null)
+  val legacyCompositeBitmap: State<ImageBitmap?>
+    get() = _legacyCompositeBitmap
+
+  private val _needsCloudConsentPrompt = mutableStateOf(false)
+  val needsCloudConsentPrompt: State<Boolean>
+    get() = _needsCloudConsentPrompt
 
   val chan4CaptchaSettingsJson: KurobaMoshiSetting<Chan4CaptchaSettings> by lazy {
     siteManager.bySiteDescriptorAndActive(Chan4.SITE_DESCRIPTOR)!!
@@ -100,8 +137,14 @@ class Chan4CaptchaLayoutViewModel(
   }
 
   fun onCaptchaViewDestroyed() {
+    saveCurrentChallengeForReuse()
+
     activeJob?.cancel()
     activeJob = null
+
+    cloudSolveJob?.cancel()
+    cloudSolveJob = null
+    _isCloudSolving.value = false
 
     captchaTtlUpdateJob?.cancel()
     captchaTtlUpdateJob = null
@@ -110,11 +153,120 @@ class Chan4CaptchaLayoutViewModel(
     chan4CaptchaNotifierManager.onCaptchaViewDestroyed()
   }
 
+  private fun saveCurrentChallengeForReuse() {
+    val current = (_captchaInfoToShow.value as? AsyncUiData.UiData)?.data ?: return
+    if (current.ttlMillis() > Chan4CaptchaReuseCache.MIN_REUSABLE_TTL_MS) {
+      chan4CaptchaReuseCache.put(
+        chanDescriptor = current.chanDescriptor,
+        entry = Chan4CaptchaReuseCache.ReusableEntry(
+          captchaInfo = current,
+          rawTwisterJson = _captchaDataJson.value,
+          initialCloudGuess = null,
+          collapsedTaskIndices = _collapsedTaskIndices.value,
+          wipTextAnswer = _legacyTextAnswer.value,
+          slideOffset = _legacySlideOffset.intValue
+        )
+      )
+    }
+  }
+
+  fun cancelCloudSolve() {
+    cloudSolveJob?.cancel()
+    cloudSolveJob = null
+    _isCloudSolving.value = false
+  }
+
+  fun onCloudConsentDecision(enableCloudSolver: Boolean) {
+    _needsCloudConsentPrompt.value = false
+    val consent = if (enableCloudSolver) {
+      CloudCaptchaSolverConsent.Enabled
+    } else {
+      CloudCaptchaSolverConsent.Disabled
+    }
+    kurobaSettings.application.cloudCaptchaSolverConsent.writeAsync(consent)
+
+    if (enableCloudSolver) {
+      val current = (_captchaInfoToShow.value as? AsyncUiData.UiData)?.data ?: return
+      triggerCloudSolveIfEnabled(current, _captchaDataJson.value, forceConsentEnabled = true)
+    }
+  }
+
+  fun toggleTaskCollapsed(taskIndex: Int) {
+    val current = _collapsedTaskIndices.value
+    _collapsedTaskIndices.value = if (taskIndex in current) {
+      current - taskIndex
+    } else {
+      current + taskIndex
+    }
+  }
+
+  fun updateLegacyTextAnswer(text: String) {
+    _legacyTextAnswer.value = text.uppercase()
+  }
+
+  fun updateLegacySlideOffset(slide: Int) {
+    val info = (_captchaInfoToShow.value as? AsyncUiData.UiData)?.data ?: return
+    val clamped = slide.coerceIn(0, info.maxLegacySlide())
+    _legacySlideOffset.intValue = clamped
+    rebuildLegacyComposite(info, clamped)
+  }
+
+  fun autoAlignLegacyCaptchaAndSolve() {
+    val info = (_captchaInfoToShow.value as? AsyncUiData.UiData)?.data ?: return
+    val fg = info.legacyForegroundBitmap ?: return
+    val bg = info.legacyBackgroundBitmap
+
+    viewModelScope.launch(Dispatchers.Default) {
+      val aligned = if (bg != null) {
+        chan4CaptchaImageAligner.alignBackgroundSlide(fg, bg, info.legacyBackgroundWidth)
+      } else {
+        0
+      }
+      withContext(Dispatchers.Main) {
+        _legacySlideOffset.intValue = aligned
+        rebuildLegacyComposite(info, aligned)
+        triggerCloudSolveIfEnabled(info, _captchaDataJson.value)
+      }
+    }
+  }
+
+  fun recordPendingContributionForSubmit(captchaInfo: CaptchaInfo, solutionText: String) {
+    chan4CloudCaptchaSolver.recordPendingContribution(
+      challenge = captchaInfo.challenge,
+      response = solutionText,
+      rawTwisterJson = _captchaDataJson.value,
+      slide = _legacySlideOffset.intValue.takeIf { captchaInfo.isLegacyTextCaptcha() }
+    )
+    chan4CaptchaReuseCache.remove(captchaInfo.chanDescriptor)
+  }
+
+  suspend fun awaitSpamFilterDelayIfNeeded(captchaInfo: CaptchaInfo) {
+    val workaroundsEnabled = kurobaSettings.application.useChan4SpamFilterWorkarounds.read()
+    val delayMs = chan4SpamFilterDelayTracker.calculateSubmitDelayMs(
+      captchaAcquiredAtMs = captchaInfo.startedAt,
+      isNoop = captchaInfo.isNoopChallenge(),
+      workaroundsEnabled = workaroundsEnabled
+    )
+    if (delayMs > 0L) {
+      delay(delayMs)
+    }
+  }
+
   fun resetCaptchaForced(chanDescriptor: ChanDescriptor) {
+    cloudSolveJob?.cancel()
+    cloudSolveJob = null
+    _isCloudSolving.value = false
+    _cloudGuessConfidence.value = null
+    _collapsedTaskIndices.value = emptySet()
+    _legacyTextAnswer.value = ""
+    _legacySlideOffset.intValue = 0
+    _legacyCompositeBitmap.value = null
+
     _captchaInfoToShow.value = AsyncUiData.NotInitialized
     getCachedCaptchaInfoOrNull(chanDescriptor)?.reset()
 
     captchaInfoCache.remove(chanDescriptor)
+    chan4CaptchaReuseCache.remove(chanDescriptor)
   }
 
   fun resetCaptchaIfCaptchaIsAlmostDead(chanDescriptor: ChanDescriptor) {
@@ -127,13 +279,42 @@ class Chan4CaptchaLayoutViewModel(
   fun requestCaptcha(
     chanDescriptor: ChanDescriptor,
     mcl: String,
-    forced: Boolean
+    forced: Boolean,
+    hCaptchaToken: String? = null
   ) {
     activeJob?.cancel()
     activeJob = null
 
+    cloudSolveJob?.cancel()
+    cloudSolveJob = null
+    _isCloudSolving.value = false
+    _cloudGuessConfidence.value = null
+
     captchaTtlUpdateJob?.cancel()
     captchaTtlUpdateJob = null
+
+    if (!forced) {
+      val reusableEntry = chan4CaptchaReuseCache.take(chanDescriptor)
+      if (reusableEntry != null) {
+        Logger.d(TAG, "requestCaptcha() restoring reusable challenge from cache, ttl=${reusableEntry.captchaInfo.ttlMillis()}")
+        val info = reusableEntry.captchaInfo
+        captchaInfoCache[chanDescriptor] = info
+        _captchaDataJson.value = reusableEntry.rawTwisterJson
+        _collapsedTaskIndices.value = reusableEntry.collapsedTaskIndices
+        _legacyTextAnswer.value = reusableEntry.wipTextAnswer
+        _legacySlideOffset.intValue = reusableEntry.slideOffset
+        _cloudGuessConfidence.value = reusableEntry.initialCloudGuess?.confidence
+        if (info.isLegacyTextCaptcha()) {
+          rebuildLegacyComposite(info, reusableEntry.slideOffset)
+        }
+        _captchaInfoToShow.value = AsyncUiData.UiData(info)
+        startOrRestartCaptchaTtlUpdateTask(chanDescriptor)
+        if (reusableEntry.initialCloudGuess == null && !info.isFilledIn()) {
+          triggerCloudSolveIfEnabled(info, reusableEntry.rawTwisterJson)
+        }
+        return
+      }
+    }
 
     val prevCaptchaInfo = getCachedCaptchaInfoOrNull(chanDescriptor)
 
@@ -157,9 +338,14 @@ class Chan4CaptchaLayoutViewModel(
     }
 
     _captchaTtlMillisFlow.value = -1L
+    _collapsedTaskIndices.value = emptySet()
+    _legacyTextAnswer.value = ""
+    _legacySlideOffset.intValue = 0
+    _legacyCompositeBitmap.value = null
     getCachedCaptchaInfoOrNull(chanDescriptor)?.reset()
 
     captchaInfoCache.remove(chanDescriptor)
+    chan4CaptchaReuseCache.remove(chanDescriptor)
 
     activeJob = viewModelScope.launch(Dispatchers.Default) {
       _captchaInfoToShow.value = AsyncUiData.Loading
@@ -172,7 +358,8 @@ class Chan4CaptchaLayoutViewModel(
         requestCaptchaInternal(
           chanDescriptor = chanDescriptor,
           ticket = chan4CaptchaSettingsJson.read().captchaTicket,
-          mcl = mcl
+          mcl = mcl,
+          hCaptchaToken = hCaptchaToken
         )
       }
       when (result) {
@@ -193,14 +380,103 @@ class Chan4CaptchaLayoutViewModel(
         is ModularResult.Value -> {
           Logger.d(TAG, "requestCaptcha() success")
 
-          captchaInfoCache[chanDescriptor] = result.value
-          _captchaInfoToShow.value = AsyncUiData.UiData(result.value)
+          val info = result.value
+          captchaInfoCache[chanDescriptor] = info
+          if (info.isLegacyTextCaptcha()) {
+            _legacySlideOffset.intValue = info.initialSlideOffset
+            rebuildLegacyComposite(info, info.initialSlideOffset)
+          }
+          _captchaInfoToShow.value = AsyncUiData.UiData(info)
 
           startOrRestartCaptchaTtlUpdateTask(chanDescriptor)
+          checkConsentOrTriggerCloudSolve(info, _captchaDataJson.value)
         }
       }
 
       activeJob = null
+    }
+  }
+
+  private fun rebuildLegacyComposite(info: CaptchaInfo, slide: Int) {
+    val fg = info.legacyForegroundBitmap ?: return
+    val composite = chan4CaptchaImageAligner.compositeCaptchaBitmap(
+      foreground = fg,
+      background = info.legacyBackgroundBitmap,
+      slide = slide
+    )
+    _legacyCompositeBitmap.value = composite.asImageBitmap()
+  }
+
+  private suspend fun checkConsentOrTriggerCloudSolve(info: CaptchaInfo, rawJson: String?) {
+    if (info.isNoopChallenge()) {
+      return
+    }
+    when (kurobaSettings.application.cloudCaptchaSolverConsent.read()) {
+      CloudCaptchaSolverConsent.Unset -> {
+        _needsCloudConsentPrompt.value = true
+      }
+      CloudCaptchaSolverConsent.Enabled -> {
+        triggerCloudSolveIfEnabled(info, rawJson, forceConsentEnabled = true)
+      }
+      CloudCaptchaSolverConsent.Disabled -> {
+        // User opted out
+      }
+    }
+  }
+
+  fun triggerCloudSolveIfEnabled(
+    info: CaptchaInfo,
+    rawJson: String?,
+    forceConsentEnabled: Boolean = false
+  ) {
+    if (info.isNoopChallenge()) {
+      return
+    }
+
+    cloudSolveJob?.cancel()
+    cloudSolveJob = viewModelScope.launch(Dispatchers.Default) {
+      if (!forceConsentEnabled && !kurobaSettings.application.isCloudCaptchaSolverEnabled()) {
+        return@launch
+      }
+
+      _isCloudSolving.value = true
+      try {
+        val guessResult = when {
+          info.isLegacyTextCaptcha() -> {
+            val fg = info.legacyForegroundBitmap ?: return@launch
+            val png = chan4CaptchaImageAligner.compositeCaptchaPng(
+              foreground = fg,
+              background = info.legacyBackgroundBitmap,
+              slide = _legacySlideOffset.intValue
+            )
+            chan4CloudCaptchaSolver.solveText(png)
+          }
+          !rawJson.isNullOrBlank() -> {
+            chan4CloudCaptchaSolver.solveTasks(rawJson)
+          }
+          else -> return@launch
+        }
+
+        val guess = guessResult.valueOrNull() ?: return@launch
+        withContext(Dispatchers.Main) {
+          _cloudGuessConfidence.value = guess.confidence
+          if (info.isLegacyTextCaptcha()) {
+            _legacyTextAnswer.value = guess.answer.uppercase()
+          } else {
+            val collapsed = _collapsedTaskIndices.value.toMutableSet()
+            Chan4CaptchaOrchestrator.applyTaskGuess(
+              captchaInfo = info,
+              answer = guess.answer,
+              collapseMatched = true,
+              collapsedOut = collapsed
+            )
+            _collapsedTaskIndices.value = collapsed
+          }
+        }
+      } finally {
+        _isCloudSolving.value = false
+        cloudSolveJob = null
+      }
     }
   }
 
@@ -258,14 +534,16 @@ class Chan4CaptchaLayoutViewModel(
   private suspend fun requestCaptchaInternal(
     chanDescriptor: ChanDescriptor,
     ticket: String?,
-    mcl: String
+    mcl: String,
+    hCaptchaToken: String? = null
   ): CaptchaInfo {
     _captchaDataJson.value = null
 
     val (captchaInfoRaw, captchaInfoRawString) = getCachedCaptchaOrLoadFresh(
       chanDescriptor = chanDescriptor,
       ticket = ticket,
-      mcl = mcl
+      mcl = mcl,
+      hCaptchaToken = hCaptchaToken
     )
 
     _captchaDataJson.value = captchaInfoRawString.takeIf { it.isNotBlank() }
@@ -327,70 +605,11 @@ class Chan4CaptchaLayoutViewModel(
       }
     }
 
-    val challenge = captchaInfoRaw.challenge
-    if (challenge.isNullOrBlank()) {
-      Logger.error(TAG) { "captchaInfoRawString: '${captchaInfoRawString}'" }
-      throw UnknownCaptchaError("Captcha 'challenge' json field does not exist in the server response!")
-    }
-
-    if (captchaInfoRaw.isNoopChallenge()) {
-      Logger.d(TAG, "requestCaptchaInternal($chanDescriptor) NOOP challenge detected")
-
-      return CaptchaInfo(
-        chanDescriptor = chanDescriptor,
-        challenge = NOOP_CHALLENGE,
-        startedAt = System.currentTimeMillis(),
-        ttlSeconds = captchaInfoRaw.ttlSeconds(),
-        newTasks = emptyList(),
-      )
-    }
-
-    if (captchaInfoRaw.ttl == null) {
-      Logger.error(TAG) { "captchaInfoRawString: '${captchaInfoRawString}'" }
-      throw UnknownCaptchaError("Captcha 'ttl' json field does not exist in the server response!")
-    }
-
-    val tasks = captchaInfoRaw.tasks?.map { captchaTaskRaw ->
-      val images = captchaTaskRaw.items.map { imageBase64 ->
-        val bgByteArray = Base64.decode(imageBase64, Base64.DEFAULT)
-        val imageBitmap = BitmapFactory.decodeByteArray(bgByteArray, 0, bgByteArray.size).asImageBitmap()
-
-        return@map CaptchaInfo.TaskImage(
-          imageBitmap = imageBitmap,
-          isSelected = false
-        )
-      }
-
-      val hasWideImages = images.any { image ->
-        val bitmap = image.imageBitmap
-        val aspectRatio = bitmap.width.toFloat() / bitmap.height.toFloat()
-        return@any aspectRatio > 1.5f
-      }
-
-      val title = when {
-        captchaTaskRaw.textTitle.isNotNullNorEmpty() -> Chan4CaptchaTitleFormatter().format(captchaTaskRaw.textTitle)
-        captchaTaskRaw.imageTitle.isNotNullNorEmpty() -> {
-          val decodedImageBytes = Base64.decode(captchaTaskRaw.imageTitle, Base64.DEFAULT)
-          val bitmapImage = BitmapFactory.decodeByteArray(decodedImageBytes, 0, decodedImageBytes.size).asImageBitmap()
-          Chan4CaptchaTitleFormatter.Title.Image(bitmapImage)
-        }
-        else -> null
-      }
-
-      CaptchaInfo.Task(
-        title = title,
-        hasWideImages = hasWideImages,
-        images = images
-      )
-    }
-
-    return CaptchaInfo(
+    val (parsedInfo, _) = chan4CaptchaOrchestrator.parseCaptchaInfo(
       chanDescriptor = chanDescriptor,
-      challenge = challenge,
-      startedAt = System.currentTimeMillis(),
-      ttlSeconds = captchaInfoRaw.ttl,
-      newTasks = tasks ?: emptyList(),
+      captchaInfoRaw = captchaInfoRaw
     )
+    return parsedInfo
   }
 
   suspend fun handleCaptchaRequestError(
@@ -455,13 +674,45 @@ class Chan4CaptchaLayoutViewModel(
 
       Logger.error(TAG, error) { "Failed to pass SpurUsAntibot, taskResult: ${taskResult}" }
       _captchaInfoToShow.value = AsyncUiData.Error(UnknownCaptchaError("Failed to pass SpurUsAntibot"))
+      return
+    }
+
+    if (error is LoadChan4CaptchaUseCase.HCaptchaBlockDetected) {
+      Logger.debug(TAG) { "requestCaptcha() error is HCaptchaBlockDetected, launching Chan4HCaptchaWebViewTask" }
+
+      val taskResult = webViewTaskManager.performWebViewTask(
+        Chan4HCaptchaWebViewTask(
+          siteKey = error.siteKey,
+          invokerWaiter = CompletableDeferred()
+        )
+      )
+
+      if (taskResult is WebViewTaskResult.Result) {
+        val hCaptchaToken = taskResult.rawCookies as? String
+        if (!hCaptchaToken.isNullOrBlank()) {
+          _captchaInfoToShow.value = AsyncUiData.Loading
+          withContext(Dispatchers.Main) {
+            requestCaptcha(
+              chanDescriptor = chanDescriptor,
+              mcl = "",
+              forced = true,
+              hCaptchaToken = hCaptchaToken
+            )
+          }
+          return
+        }
+      }
+
+      Logger.error(TAG, error) { "Failed to pass 4chan hCaptcha (mpcd), taskResult: $taskResult" }
+      _captchaInfoToShow.value = AsyncUiData.Error(UnknownCaptchaError("Failed to pass 4chan hCaptcha verification"))
     }
   }
 
   private suspend fun getCachedCaptchaOrLoadFresh(
     chanDescriptor: ChanDescriptor,
     ticket: String?,
-    mcl: String
+    mcl: String,
+    hCaptchaToken: String? = null
   ): Pair<LoadChan4CaptchaUseCase.CaptchaInfoRaw, String> {
     Logger.debug(TAG) {
       "getCachedCaptchaOrLoadFresh(${chanDescriptor}, ${ticket.asFormattedToken()}) requesting fresh captcha"
@@ -471,6 +722,7 @@ class Chan4CaptchaLayoutViewModel(
       chanDescriptor = chanDescriptor,
       ticket = ticket,
       mcl = mcl,
+      hCaptchaToken = hCaptchaToken
     ).unwrap()
 
     val captchaInfoRaw = captchaResult.captchaInfoRaw
@@ -498,13 +750,27 @@ class Chan4CaptchaLayoutViewModel(
     val challenge: String,
     val startedAt: Long,
     val ttlSeconds: Int,
-    newTasks: List<Task>
+    newTasks: List<Task>,
+    val legacyForegroundBitmap: Bitmap? = null,
+    val legacyBackgroundBitmap: Bitmap? = null,
+    val legacyBackgroundWidth: Int? = null,
+    val initialSlideOffset: Int = 0
   ) {
     val tasks = mutableStateListOf<Task>()
 
     init {
       tasks.clear()
       tasks.addAll(newTasks)
+    }
+
+    fun isLegacyTextCaptcha(): Boolean {
+      return tasks.isEmpty() && legacyForegroundBitmap != null
+    }
+
+    fun maxLegacySlide(): Int {
+      val fg = legacyForegroundBitmap ?: return 0
+      val bgW = legacyBackgroundWidth ?: legacyBackgroundBitmap?.width ?: fg.width
+      return kotlin.math.abs(bgW - fg.width)
     }
 
     fun reset() {
@@ -523,7 +789,11 @@ class Chan4CaptchaLayoutViewModel(
       return challenge.equals(NOOP_CHALLENGE, ignoreCase = true)
     }
 
-    fun isFilledIn(): Boolean {
+    fun isFilledIn(legacyAnswer: String = ""): Boolean {
+      if (isLegacyTextCaptcha()) {
+        return legacyAnswer.trim().isNotEmpty()
+      }
+
       if (tasks.isEmpty()) {
         return true
       }
@@ -533,7 +803,11 @@ class Chan4CaptchaLayoutViewModel(
       }
     }
 
-    fun solution(): String {
+    fun solution(legacyAnswer: String = ""): String {
+      if (isLegacyTextCaptcha()) {
+        return legacyAnswer.trim()
+      }
+
       return buildString {
         tasks.forEach { task ->
           for ((imageIndex, image) in task.images.withIndex()) {
@@ -600,22 +874,34 @@ class Chan4CaptchaLayoutViewModel(
   class UnknownCaptchaError(message: String) : java.lang.Exception(message)
 
   class ViewModelFactory @Inject constructor(
+    private val kurobaSettings: KurobaSettings,
     private val siteManager: SiteManager,
     private val loadChan4CaptchaUseCase: LoadChan4CaptchaUseCase,
     private val hapticFeedbackManager: HapticFeedbackManager,
     private val firewallBypassManager: FirewallBypassManager,
     private val chan4CaptchaNotifierManager: Chan4CaptchaNotifierManager,
     private val webViewTaskManager: WebViewTaskManager,
+    private val chan4CaptchaOrchestrator: Chan4CaptchaOrchestrator,
+    private val chan4CloudCaptchaSolver: Chan4CloudCaptchaSolver,
+    private val chan4CaptchaImageAligner: Chan4CaptchaImageAligner,
+    private val chan4CaptchaReuseCache: Chan4CaptchaReuseCache,
+    private val chan4SpamFilterDelayTracker: Chan4SpamFilterDelayTracker,
   ) : ViewModelAssistedFactory<Chan4CaptchaLayoutViewModel> {
     override fun create(handle: SavedStateHandle): Chan4CaptchaLayoutViewModel {
       return Chan4CaptchaLayoutViewModel(
         savedStateHandle = handle,
+        kurobaSettings = kurobaSettings,
         siteManager = siteManager,
         loadChan4CaptchaUseCase = loadChan4CaptchaUseCase,
         hapticFeedbackManager = hapticFeedbackManager,
         firewallBypassManager = firewallBypassManager,
         chan4CaptchaNotifierManager = chan4CaptchaNotifierManager,
-        webViewTaskManager = webViewTaskManager
+        webViewTaskManager = webViewTaskManager,
+        chan4CaptchaOrchestrator = chan4CaptchaOrchestrator,
+        chan4CloudCaptchaSolver = chan4CloudCaptchaSolver,
+        chan4CaptchaImageAligner = chan4CaptchaImageAligner,
+        chan4CaptchaReuseCache = chan4CaptchaReuseCache,
+        chan4SpamFilterDelayTracker = chan4SpamFilterDelayTracker
       )
     }
   }

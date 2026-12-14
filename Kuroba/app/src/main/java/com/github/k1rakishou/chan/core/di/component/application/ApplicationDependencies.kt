@@ -9,6 +9,7 @@ import com.github.k1rakishou.chan.core.manager.PrefetchStateManager
 import com.github.k1rakishou.chan.core.manager.RevealedSpoilerImagesManager
 import com.github.k1rakishou.chan.core.manager.SiteManager
 import com.github.k1rakishou.chan.core.manager.ThirdEyeManager
+import com.github.k1rakishou.chan.core.manager.WindowLayoutMetricsManager
 import com.github.k1rakishou.chan.core.site.SiteResolver
 import com.github.k1rakishou.chan.features.settings.AppSettingsRestartTracker
 import com.github.k1rakishou.chan.features.toolbar.KurobaToolbarStateManager
@@ -40,4 +41,5 @@ interface ApplicationDependencies {
   val revealedSpoilerImagesManager: RevealedSpoilerImagesManager
   val kurobaToolbarStateManager: KurobaToolbarStateManager
   val appSettingsRestartTracker: AppSettingsRestartTracker
+  val windowLayoutMetricsManager: WindowLayoutMetricsManager
 }

@@ -20,6 +20,8 @@ import com.github.k1rakishou.chan.features.posting.solvers.two_captcha.TwoCaptch
 import com.github.k1rakishou.chan.features.posting.solvers.two_captcha.TwoCaptchaSolver
 import com.github.k1rakishou.chan.ui.captcha.CaptchaHolder
 import com.github.k1rakishou.chan.ui.captcha.CaptchaSolution
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CloudCaptchaSolver
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4SpamFilterDelayTracker
 import com.github.k1rakishou.chan.ui.helper.PostHelper
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils.getString
 import com.github.k1rakishou.chan.utils.BackgroundUtils
@@ -71,7 +73,9 @@ class PostingServiceDelegate(
   private val lastReplyRepositoryLazy: Lazy<LastReplyRepository>,
   private val chanPostRepositoryLazy: Lazy<ChanPostRepository>,
   private val twoCaptchaSolverLazy: Lazy<TwoCaptchaSolver>,
-  private val captchaHolderLazy: Lazy<CaptchaHolder>
+  private val captchaHolderLazy: Lazy<CaptchaHolder>,
+  private val chan4CloudCaptchaSolverLazy: Lazy<Chan4CloudCaptchaSolver>,
+  private val chan4SpamFilterDelayTrackerLazy: Lazy<Chan4SpamFilterDelayTracker>
 ) {
   private val mutex = Mutex()
   private val serializedCoroutineExecutor = SerializedCoroutineExecutor(appScope)
@@ -775,6 +779,15 @@ class PostingServiceDelegate(
       Logger.d(TAG, "SiteActions.PostResult.PostComplete($chanDescriptor) failed to post, " +
           "response=${postResult.replyResponse}")
 
+      val failedChallenge = (postResult.replyResponse.captchaSolution as? CaptchaSolution.ChallengeWithSolution)?.challenge
+      if (failedChallenge != null) {
+        chan4CloudCaptchaSolverLazy.get().clearPendingContribution(failedChallenge)
+      }
+      val errorMsg = postResult.replyResponse.errorMessage
+      if (errorMsg != null && errorMsg.contains("spam", ignoreCase = true)) {
+        chan4SpamFilterDelayTrackerLazy.get().onSpamFilterTriggered()
+      }
+
       if (postResult.replyResponse.rateLimitInfo != null) {
         onRateLimitedByServer(
           rateLimitInfo = postResult.replyResponse.rateLimitInfo!!,
@@ -815,6 +828,13 @@ class PostingServiceDelegate(
 
       onPostedSuccessfully(chanDescriptor, postResult.replyResponse)
       actualPostResult.set(ActualPostResult.Posted)
+
+      val succeededChallenge = (postResult.replyResponse.captchaSolution as? CaptchaSolution.ChallengeWithSolution)?.challenge
+      if (succeededChallenge != null && chanDescriptor.siteDescriptor().is4chan()) {
+        appScope.launch(Dispatchers.IO) {
+          chan4CloudCaptchaSolverLazy.get().contributeIfEnabledForChallenge(succeededChallenge)
+        }
+      }
 
       emitTerminalEvent(
         chanDescriptor = chanDescriptor,

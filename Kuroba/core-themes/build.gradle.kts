@@ -16,7 +16,7 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.gson)
-    implementation(libs.compose.material)
+    implementation(libs.compose.material3)
     implementation(libs.kotlin.coroutines.core)
     implementation(libs.kotlin.coroutines.android)
     implementation(libs.fsaf)
@@ -25,4 +25,5 @@ dependencies {
     ksp(libs.dagger.compiler)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

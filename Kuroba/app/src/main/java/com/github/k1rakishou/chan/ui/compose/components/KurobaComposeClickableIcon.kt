@@ -2,7 +2,7 @@ package com.github.k1rakishou.chan.ui.compose.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -34,7 +34,7 @@ fun KurobaComposeClickableIcon(
     }
   }
 
-  val alpha = if (enabled) DefaultAlpha else ContentAlpha.disabled
+  val alpha = if (enabled) DefaultAlpha else KurobaContentAlpha.disabled
 
   val clickModifier = if (enabled) {
     Modifier.kurobaClickable(

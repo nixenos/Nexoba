@@ -1,6 +1,6 @@
 package com.github.k1rakishou.chan.ui.compose.components
 
-import androidx.compose.material.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,9 +23,9 @@ fun KurobaComposeDivider(
     thickness
   }
 
-  val dividerColor = color ?: chanTheme.dividerColorCompose
+  val dividerColor = color ?: chanTheme.outlineVariantCompose
 
-  Divider(
+  HorizontalDivider(
     modifier = modifier,
     color = dividerColor,
     thickness = targetThickness

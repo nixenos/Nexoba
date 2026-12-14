@@ -6,14 +6,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.LocalTextStyle
-import androidx.compose.material.TextFieldDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +36,7 @@ import com.github.k1rakishou.chan.ui.compose.animatedHorizontalLine
 import com.github.k1rakishou.chan.ui.compose.collectTextFontSize
 import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KurobaComposeTextField(
   value: String,
@@ -51,7 +53,7 @@ fun KurobaComposeTextField(
   enabled: Boolean = true,
   readOnly: Boolean = false,
   isError: Boolean = false,
-  shape: Shape = TextFieldDefaults.TextFieldShape,
+  shape: Shape = RoundedCornerShape(12.dp),
   label: @Composable ((InteractionSource) -> Unit)? = null,
   placeholder: @Composable (() -> Unit)? = null,
   leadingIcon: @Composable (() -> Unit)? = null,
@@ -90,17 +92,27 @@ fun KurobaComposeTextField(
   CompositionLocalProvider(LocalTextSelectionColors provides textSelectionColors) {
     val textFontSize = collectTextFontSize(defaultFontSize = fontSize)
     val colors = chanTheme.textFieldColors()
-    val textColor = textStyle.color.takeOrElse { colors.textColor(enabled).value }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val resolvedTextColor = when {
+      !enabled -> colors.disabledTextColor
+      isError -> colors.errorTextColor
+      isFocused -> colors.focusedTextColor
+      else -> colors.unfocusedTextColor
+    }
+    val textColor = textStyle.color.takeOrElse { resolvedTextColor }
 
     val mergedTextStyle = remember(textStyle, textColor, textFontSize) {
       textStyle.merge(TextStyle(color = textColor, fontSize = textFontSize))
     }
 
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val backgroundColor by colors.backgroundColor(enabled)
-    val cursorColor by colors.cursorColor(isError)
+    val backgroundColor = when {
+      !enabled -> colors.disabledContainerColor
+      isError -> colors.errorContainerColor
+      isFocused -> colors.focusedContainerColor
+      else -> colors.unfocusedContainerColor
+    }
+    val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
 
-    @OptIn(ExperimentalMaterialApi::class)
     BasicTextField(
       value = value,
       modifier = modifier
@@ -134,7 +146,7 @@ fun KurobaComposeTextField(
           { label(interactionSource) }
         }
 
-        TextFieldDefaults.TextFieldDecorationBox(
+        TextFieldDefaults.DecorationBox(
           value = value,
           visualTransformation = visualTransformation,
           innerTextField = innerTextField,
@@ -147,13 +159,15 @@ fun KurobaComposeTextField(
           isError = isError,
           interactionSource = interactionSource,
           colors = colors,
-          contentPadding = remember { PaddingValues(4.dp) }
+          contentPadding = remember { PaddingValues(4.dp) },
+          container = {}
         )
       }
     )
   }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KurobaComposeTextField(
   value: TextFieldValue,
@@ -170,7 +184,7 @@ fun KurobaComposeTextField(
   enabled: Boolean = true,
   readOnly: Boolean = false,
   isError: Boolean = false,
-  shape: Shape = TextFieldDefaults.TextFieldShape,
+  shape: Shape = RoundedCornerShape(12.dp),
   label: @Composable ((InteractionSource) -> Unit)? = null,
   placeholder: @Composable (() -> Unit)? = null,
   leadingIcon: @Composable (() -> Unit)? = null,
@@ -209,17 +223,27 @@ fun KurobaComposeTextField(
   CompositionLocalProvider(LocalTextSelectionColors provides textSelectionColors) {
     val textFontSize = collectTextFontSize(defaultFontSize = fontSize)
     val colors = chanTheme.textFieldColors()
-    val textColor = textStyle.color.takeOrElse { colors.textColor(enabled).value }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val resolvedTextColor = when {
+      !enabled -> colors.disabledTextColor
+      isError -> colors.errorTextColor
+      isFocused -> colors.focusedTextColor
+      else -> colors.unfocusedTextColor
+    }
+    val textColor = textStyle.color.takeOrElse { resolvedTextColor }
 
     val mergedTextStyle = remember(textStyle, textColor, textFontSize) {
       textStyle.merge(TextStyle(color = textColor, fontSize = textFontSize))
     }
 
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val backgroundColor by colors.backgroundColor(enabled)
-    val cursorColor by colors.cursorColor(isError)
+    val backgroundColor = when {
+      !enabled -> colors.disabledContainerColor
+      isError -> colors.errorContainerColor
+      isFocused -> colors.focusedContainerColor
+      else -> colors.unfocusedContainerColor
+    }
+    val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
 
-    @OptIn(ExperimentalMaterialApi::class)
     BasicTextField(
       value = value,
       modifier = modifier
@@ -253,7 +277,7 @@ fun KurobaComposeTextField(
           { label(interactionSource) }
         }
 
-        TextFieldDefaults.TextFieldDecorationBox(
+        TextFieldDefaults.DecorationBox(
           value = value.text,
           visualTransformation = visualTransformation,
           innerTextField = innerTextField,
@@ -266,7 +290,8 @@ fun KurobaComposeTextField(
           isError = isError,
           interactionSource = interactionSource,
           colors = colors,
-          contentPadding = remember { PaddingValues(4.dp) }
+          contentPadding = remember { PaddingValues(4.dp) },
+          container = {}
         )
       }
     )

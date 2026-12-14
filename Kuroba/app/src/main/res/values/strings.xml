@@ -608,7 +608,7 @@ Usually that means that you forgot to remove a space from the beginning or the e
     <string name="report_screen">Report %1$s</string>
 
     <string name="dont_keep_activities_setting_enabled">Don\'t keep activities warning</string>
-    <string name="dont_keep_activities_setting_enabled_description">It appears you have \'Don\'t keep activities\' developer setting enabled. This setting may cause lots of different problems such as not being able to pick any files via file pickers. You are not supposed to use it normally, it\'s mostly used for testing. Normally, when picking a file via a file picker, it should launch a new activity (which should work fine) but with this setting enabled, when launching a new activity, it will destroy the previous activity (which is the KurobaEx main activity) thus reloading everything. Similar problems will occur when using any Android feature that requires launching of a new activity (like file sharing/selecting directory location where downloaded files will be stored/etc). It is strongly recommended to disable this setting. This message won\'t be shown anymore.</string>
+    <string name="dont_keep_activities_setting_enabled_description">It appears you have \'Don\'t keep activities\' developer setting enabled. This setting may cause lots of different problems such as not being able to pick any files via file pickers. You are not supposed to use it normally, it\'s mostly used for testing. Normally, when picking a file via a file picker, it should launch a new activity (which should work fine) but with this setting enabled, when launching a new activity, it will destroy the previous activity (which is the Nexoba main activity) thus reloading everything. Similar problems will occur when using any Android feature that requires launching of a new activity (like file sharing/selecting directory location where downloaded files will be stored/etc). It is strongly recommended to disable this setting. This message won\'t be shown anymore.</string>
 
     <!-- Main settings -->
     <string name="main_settings_screen">Settings</string>
@@ -1217,8 +1217,8 @@ If you ever log out or if the passcode expires you will have to change reply mod
 
     <string name="captcha_4chan_updates_title">Captcha updates history</string>
     <string name="captcha_4chan_updates_new">New.</string>
-    <string name="captcha_4chan_update_26_02_2026">26.02.2026\nCaptcha was updated with a new task that is designed to be used with a slider.\nIn this captcha task, you need to pick a single image on which the arrows either point or do not point (may depend) to the current slider thumb location.\nIt should be generally pretty easy to tell, because on the unique image the arrows will point at a completely different location when compared to other images.\nIn order to make this task solvable in KurobaEx, a circle is displayed at the bottom of each image at the location where the slider\'s thumb would be displayed in the web version of captcha. There is a little problem though: since it\'s impossible to tell what a task\'s type is (there is no such info in the captcha json response), the circle may also be displayed for some other captcha tasks.\nYou can safely ignore it in such cases.</string>
-    <string name="captcha_4chan_update_06_03_2026">06.03.2026\nA new variant of the \"arrow\" captcha was introduced. This time it asks you to select an image where all arrows point to the \"Next\" button. There is no \"Next\" button in KurobaEx, so to help you, a fake one is drawn in the top-right corner. They might actually start changing the position of captcha UI elements in the future updates, so be prepared.</string>
+    <string name="captcha_4chan_update_26_02_2026">26.02.2026\nCaptcha was updated with a new task that is designed to be used with a slider.\nIn this captcha task, you need to pick a single image on which the arrows either point or do not point (may depend) to the current slider thumb location.\nIt should be generally pretty easy to tell, because on the unique image the arrows will point at a completely different location when compared to other images.\nIn order to make this task solvable in Nexoba, a circle is displayed at the bottom of each image at the location where the slider\'s thumb would be displayed in the web version of captcha. There is a little problem though: since it\'s impossible to tell what a task\'s type is (there is no such info in the captcha json response), the circle may also be displayed for some other captcha tasks.\nYou can safely ignore it in such cases.</string>
+    <string name="captcha_4chan_update_06_03_2026">06.03.2026\nA new variant of the \"arrow\" captcha was introduced. This time it asks you to select an image where all arrows point to the \"Next\" button. There is no \"Next\" button in Nexoba, so to help you, a fake one is drawn in the top-right corner. They might actually start changing the position of captcha UI elements in the future updates, so be prepared.</string>
 
     <string name="captcha_layout_v2_you_have_to_select_at_least_one_image">You have to select at least one image (if you see a captcha that does not have any matching images, then it is probably a bug; fill an issue and use the old captcha)</string>
     <string name="captcha_layout_v2_verification_already_in_progress">Verification is already in progress</string>
@@ -1730,5 +1730,57 @@ Actual error: \'%1$s\'</string>
     <string name="open_url_in_webview_proxy_leak_title">Open in WebView would bypass the proxy</string>
     <string name="open_url_in_webview_proxy_leak_description">A proxy is configured for this site, but the Android WebView does not honor application proxies. Loading this URL in the built in WebView will connect directly and may reveal your real IP to the destination.\n\nOpen anyway, or cancel and use an external app.</string>
     <string name="open_url_in_webview_proxy_leak_open_anyway">Open anyway</string>
+
+    <!-- Nexoba WS-2: 4chan Cloud Captcha Resolver -->
+    <string name="settings_captcha_solver_chan4_group">4chan Captcha Resolver</string>
+    <string name="settings_captcha_cloud_solver_mode">Cloud captcha solver</string>
+    <string name="settings_captcha_cloud_solver_mode_description">Optionally send 4chan captcha challenges (without cookies or pass tokens) to the configured solver endpoint to pre-fill answers.</string>
+    <string name="settings_captcha_cloud_solver_ask">Ask on first captcha</string>
+    <string name="settings_captcha_cloud_solver_enabled">Enabled</string>
+    <string name="settings_captcha_cloud_solver_disabled">Disabled</string>
+    <string name="settings_captcha_headless_solve">Skip captcha confirmation (headless)</string>
+    <string name="settings_captcha_headless_solve_description">Automatically submit posts without showing the captcha dialog when the cloud solver returns 100%% confidence.</string>
+    <string name="settings_captcha_cloud_solver_url">Cloud solver base URL</string>
+    <string name="settings_captcha_cloud_solver_url_description">Endpoint serving /solve2, /solve, and /json.php. Current: %1$s</string>
+    <string name="settings_captcha_contribute">Contribute solved captchas</string>
+    <string name="settings_captcha_contribute_description">After a post succeeds, anonymously upload the captcha challenge and accepted answer to improve the automated solver.</string>
+    <string name="settings_captcha_spam_filter_workarounds">Spam-filter timing workarounds</string>
+    <string name="settings_captcha_spam_filter_workarounds_description">Adds a brief human-like delay before submitting freshly solved captchas to avoid 4chan anti-spam blocks.</string>
+    <string name="captcha_cloud_consent_title">Use cloud captcha solver?</string>
+    <string name="captcha_cloud_consent_description">Send this 4chan captcha image/challenge (no cookies) to the configured cloud solver to pre-fill your answer? You can change this anytime in Settings → Captcha solvers.</string>
+    <string name="captcha_cloud_consent_enable">Enable</string>
+    <string name="captcha_cloud_consent_disable">No thanks</string>
+    <string name="captcha_cloud_solving_in_progress">Solving captcha in cloud…</string>
+    <string name="captcha_cloud_guess_confidence">Cloud solver confidence: %1$d%% (tap a task header to expand or adjust)</string>
+    <string name="captcha_legacy_answer_hint">Enter captcha text</string>
+
+    <!-- Nexoba WS-3: Preview & Prefetch Engine -->
+    <string name="settings_nexoba_preview_prefetch_group">Preview &amp; Preloading</string>
+    <string name="settings_image_peeking_mode">Press-and-hold media peeking</string>
+    <string name="settings_image_peeking_mode_description">Hold a thumbnail to peek at full media live. Drag vertically to unblur and horizontally to zoom. Set to Off to restore classic thumbnail long-press menu.</string>
+    <string name="settings_image_peeking_disabled">Off</string>
+    <string name="settings_image_peeking_standard">Obscured (blurred + small)</string>
+    <string name="settings_image_peeking_unsafe">Small (unblurred)</string>
+    <string name="settings_image_peeking_ultra_unsafe">Full size</string>
+    <string name="settings_auto_cache_attachments">Preload thread attachments</string>
+    <string name="settings_auto_cache_attachments_description">Automatically preload uncached images and videos when opening a thread.</string>
+    <string name="settings_full_quality_thumbnails">High-resolution thumbnails</string>
+    <string name="settings_full_quality_thumbnails_description">Automatically upgrade post thumbnails to full resolution when cached or allowed on the current network.</string>
+    <string name="settings_always_autoload_tapped">Always load tapped media</string>
+    <string name="settings_always_autoload_tapped_description">Load full media immediately when you explicitly tap a thumbnail, even if auto-load is disabled.</string>
+    <string name="settings_prefetch_max_file_size">Max preload file size (MB)</string>
+    <string name="settings_prefetch_max_file_size_description">Skip preloading individual attachments larger than %1$d MB.</string>
+    <string name="thread_preload_attachments_action">Preload %1$d (%2$s)</string>
+    <string name="thread_preload_all_cached">All media preloaded</string>
+    <string name="thread_preload_cancel_title">Cancel preloading?</string>
+    <string name="thread_preload_cancel_description">Stop downloading remaining attachments for this thread?</string>
+    <string name="thread_preload_stopped_wifi">Stopping preload (not on Wi-Fi)</string>
+
+    <!-- Nexoba WS-4: Material You & Dynamic Color -->
+    <string name="settings_material_you_group">Material You (Dynamic Color)</string>
+    <string name="settings_use_material_you">Use Material You dynamic colors</string>
+    <string name="settings_use_material_you_description">Extract Material 3 tonal palette from your system wallpaper (Android 12+ native Dynamic Color, with wallpaper/seed fallback on older versions).</string>
+    <string name="settings_material_you_pure_black">Pure Black AMOLED dark theme</string>
+    <string name="settings_material_you_pure_black_description">Use true #000000 canvas in dark mode while keeping Material You tonal containers and accents.</string>
 
 </resources>

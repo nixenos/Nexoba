@@ -1,5 +1,6 @@
 package com.github.k1rakishou.chan.ui.activity
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -11,6 +12,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.OnLifecycleEvent
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import com.airbnb.epoxy.EpoxyController
 import com.github.k1rakishou.chan.Chan
 import com.github.k1rakishou.chan.R
@@ -25,16 +29,18 @@ import com.github.k1rakishou.chan.core.helper.StartActivityStartupHandlerHelper
 import com.github.k1rakishou.chan.core.helper.migration.settings.KurobaSettingsMigrationHelper
 import com.github.k1rakishou.chan.core.manager.ApplicationCrashNotifier
 import com.github.k1rakishou.chan.core.manager.ChanThreadViewableInfoManager
+import com.github.k1rakishou.chan.core.manager.CurrentOpenedDescriptorStateManager
 import com.github.k1rakishou.chan.core.manager.GlobalWindowInsetsManager
 import com.github.k1rakishou.chan.core.manager.HapticFeedbackManager
+import com.github.k1rakishou.chan.core.manager.WindowLayoutMetricsManager
 import com.github.k1rakishou.chan.core.manager.update.KurobaAppUpdateManager
 import com.github.k1rakishou.chan.core.manager.update.MpvLibsUpdateManager
 import com.github.k1rakishou.chan.features.drawer.MainController
+import com.github.k1rakishou.chan.features.preview.MediaPeekOverlayController
 import com.github.k1rakishou.chan.ui.controller.BrowseController
 import com.github.k1rakishou.chan.ui.controller.ThreadControllerType
 import com.github.k1rakishou.chan.ui.controller.ThreadSlideController
 import com.github.k1rakishou.chan.ui.controller.ViewThreadController
-import com.github.k1rakishou.chan.ui.controller.base.Controller
 import com.github.k1rakishou.chan.ui.controller.navigation.NavigationController
 import com.github.k1rakishou.chan.ui.controller.navigation.SplitNavigationController
 import com.github.k1rakishou.chan.ui.controller.navigation.StyledToolbarNavigationController
@@ -58,6 +64,7 @@ import com.github.k1rakishou.v2.KurobaSettings
 import com.github.k1rakishou.v2.parameters.LayoutMode
 import dagger.Lazy
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -103,9 +110,16 @@ class StartActivity :
   lateinit var kurobaSettingsMigrationHelper: KurobaSettingsMigrationHelper
   @Inject
   lateinit var notificationsPermissionHelper: NotificationsPermissionHelper
+  @Inject
+  lateinit var windowLayoutMetricsManager: WindowLayoutMetricsManager
+  @Inject
+  lateinit var currentOpenedDescriptorStateManager: CurrentOpenedDescriptorStateManager
+  @Inject
+  lateinit var mediaPeekOverlayController: MediaPeekOverlayController
 
   private var intentMismatchWorkaroundActive = false
   private var browseController: BrowseController? = null
+  private var activeLayoutMode: LayoutMode? = null
 
   override lateinit var activityComponent: ActivityComponent
   private lateinit var viewModelComponent: ViewModelComponent
@@ -150,6 +164,10 @@ class StartActivity :
       .viewModelComponentBuilder()
       .build()
 
+    AppModuleAndroidUtils.setWindowLayoutMetricsProvider {
+      windowLayoutMetricsManager.isTabletNow() to windowLayoutMetricsManager.isNarrowScreenNow()
+    }
+    windowLayoutMetricsManager.updateFromActivity(this)
     globalWindowInsetsManager.updateDisplaySize(this)
 
     themeEngine.addListener(this)
@@ -181,6 +199,28 @@ class StartActivity :
       applicationCrashNotifier.applicationCrashedEventFlow
         .onEach { finish() }
         .collect()
+    }
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        WindowInfoTracker.getOrCreate(this@StartActivity)
+          .windowLayoutInfo(this@StartActivity)
+          .collect { layoutInfo ->
+            val foldingFeature = layoutInfo.displayFeatures
+              .filterIsInstance<FoldingFeature>()
+              .firstOrNull()
+            windowLayoutMetricsManager.updateFoldingFeature(foldingFeature)
+            windowLayoutMetricsManager.updateFromActivity(this@StartActivity)
+            reconcileLayoutModeIfNeeded()
+          }
+      }
+    }
+    lifecycleScope.launch {
+      kurobaSettings.application.layoutMode.listen()
+        .drop(1)
+        .collect {
+          windowLayoutMetricsManager.updateFromActivity(this@StartActivity)
+          reconcileLayoutModeIfNeeded()
+        }
     }
 
     mainController.loadMainControllerDrawerData()
@@ -232,6 +272,25 @@ class StartActivity :
 
   override fun onThemeChanged() {
     window.setupStatusAndNavBarColors(themeEngine.chanTheme)
+    updateTaskDescription(themeEngine.chanTheme)
+  }
+
+  @Suppress("DEPRECATION")
+  private fun updateTaskDescription(chanTheme: com.github.k1rakishou.core_themes.ChanTheme) {
+    try {
+      val label = AndroidUtils.applicationLabel.toString()
+      val description = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        ActivityManager.TaskDescription.Builder()
+          .setLabel(label)
+          .setPrimaryColor(chanTheme.primaryColor)
+          .build()
+      } else {
+        ActivityManager.TaskDescription(label, null, chanTheme.primaryColor)
+      }
+      setTaskDescription(description)
+    } catch (_: Throwable) {
+      // Ignore on devices that disallow TaskDescription updates
+    }
   }
 
   private fun createUi() {
@@ -246,6 +305,7 @@ class StartActivity :
 
     window.setupEdgeToEdge()
     window.setupStatusAndNavBarColors(themeEngine.chanTheme)
+    updateTaskDescription(themeEngine.chanTheme)
 
     // Setup base controllers, and decide if to use the split layout for tablets
     mainController = MainController(this).apply {
@@ -316,29 +376,40 @@ class StartActivity :
   }
 
   @Suppress("WHEN_ENUM_CAN_BE_NULL_IN_JAVA")
-  private fun setupLayout() {
-    val layoutMode = kurobaSettings.application.getCurrentLayoutModeBlocking()
+  private fun setupLayout(
+    targetLayoutMode: LayoutMode = kurobaSettings.application.getCurrentLayoutModeBlocking(),
+    replaceExisting: Boolean = false
+  ) {
+    activeLayoutMode = targetLayoutMode
 
-    when (layoutMode) {
+    when (targetLayoutMode) {
       LayoutMode.Split -> {
         val split = SplitNavigationController(
           context = this,
           emptyView = inflate(this, R.layout.layout_split_empty)
         )
 
-        mainController.pushChildController(split)
+        if (replaceExisting) {
+          mainController.replaceRootChildController(split)
+        } else {
+          mainController.pushChildController(split)
+        }
         split.updateLeftController(mainNavigationController, false)
       }
       LayoutMode.Phone,
       LayoutMode.Slide -> {
-        mainController.pushChildController(mainNavigationController)
+        if (replaceExisting) {
+          mainController.replaceRootChildController(mainNavigationController)
+        } else {
+          mainController.pushChildController(mainNavigationController)
+        }
       }
       LayoutMode.Auto -> throw IllegalStateException("Shouldn't happen")
     }
 
     browseController = BrowseController(this, mainController)
 
-    if (layoutMode == LayoutMode.Phone || layoutMode == LayoutMode.Slide) {
+    if (targetLayoutMode == LayoutMode.Phone || targetLayoutMode == LayoutMode.Slide) {
       val slideController = ThreadSlideController(
         context = this,
         mainControllerCallbacks = mainController,
@@ -352,6 +423,79 @@ class StartActivity :
     }
 
     browseController!!.onGainedFocus(ThreadControllerType.Catalog)
+  }
+
+  private fun extractCurrentThreadDescriptor(): ChanDescriptor.ThreadDescriptor? {
+    if (!::mainController.isInitialized) {
+      return null
+    }
+
+    val firstChild = mainController.childControllers.firstOrNull()
+    if (firstChild is SplitNavigationController) {
+      val rightNavigationController = firstChild.rightController() as? NavigationController
+      if (rightNavigationController != null) {
+        for (controller in rightNavigationController.childControllers) {
+          if (controller is ViewThreadController) {
+            return controller.chanDescriptor as? ChanDescriptor.ThreadDescriptor
+          }
+        }
+      }
+    } else if (::mainNavigationController.isInitialized) {
+      for (controller in mainNavigationController.childControllers) {
+        if (controller is ViewThreadController) {
+          return controller.chanDescriptor as? ChanDescriptor.ThreadDescriptor
+        } else if (controller is ThreadSlideController) {
+          val right = controller.rightController()
+          if (right is ViewThreadController) {
+            return right.chanDescriptor as? ChanDescriptor.ThreadDescriptor
+          }
+        }
+      }
+    }
+
+    return currentOpenedDescriptorStateManager.currentThreadDescriptor
+  }
+
+  private fun reconcileLayoutModeIfNeeded() {
+    if (!::mainController.isInitialized || !::kurobaSettings.isInitialized) {
+      return
+    }
+
+    val snapshot = windowLayoutMetricsManager.metricsFlow.value
+    val userMode = kurobaSettings.application.layoutMode.readBlocking()
+    val targetMode = WindowLayoutMetricsManager.resolveEffectiveLayoutMode(userMode, snapshot)
+
+    if (targetMode == activeLayoutMode) {
+      mainController.view.requestLayout()
+      return
+    }
+
+    Logger.d(
+      TAG,
+      "reconcileLayoutModeIfNeeded() live switch: $activeLayoutMode -> $targetMode " +
+        "(window=${snapshot.widthDp.toInt()}x${snapshot.heightDp.toInt()}dp, userMode=$userMode)"
+    )
+
+    val savedCatalog: ChanDescriptor.ICatalogDescriptor? =
+      (browseController?.chanDescriptor as? ChanDescriptor.ICatalogDescriptor)
+        ?: currentOpenedDescriptorStateManager.currentCatalogDescriptor
+    val savedThread = extractCurrentThreadDescriptor()
+
+    mainNavigationController = StyledToolbarNavigationController(this)
+    dialogFactory.containerController = mainNavigationController
+
+    setupLayout(targetLayoutMode = targetMode, replaceExisting = true)
+    browseController?.let { startActivityStartupHandlerHelper.updateBrowseController(it) }
+
+    lifecycleScope.launch {
+      if (savedCatalog != null) {
+        browseController?.setCatalog(savedCatalog)
+      }
+
+      if (savedThread != null) {
+        browseController?.showThread(savedThread, animated = false)
+      }
+    }
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -395,44 +539,11 @@ class StartActivity :
       return
     }
 
-    var threadDescriptor: ChanDescriptor? = null
-
-    if (mainController.childControllers[0] is SplitNavigationController) {
-      val splitNavigationController = mainController.childControllers[0] as SplitNavigationController
-
-      if (splitNavigationController.rightController() is NavigationController) {
-        val rightNavigationController = splitNavigationController.rightController() as NavigationController
-
-        for (controller in rightNavigationController.childControllers) {
-          if (controller is ViewThreadController) {
-            threadDescriptor = controller.chanDescriptor
-            break
-          }
-        }
-      }
-    } else {
-      val controllers: List<Controller> = mainNavigationController.childControllers
-
-      for (controller in controllers) {
-        if (controller is ViewThreadController) {
-          threadDescriptor = controller.chanDescriptor
-          break
-        } else if (controller is ThreadSlideController) {
-          if (controller.rightController() is ViewThreadController) {
-            threadDescriptor = (controller.rightController() as ViewThreadController).chanDescriptor
-            break
-          }
-        }
-      }
-    }
-
-    if (threadDescriptor == null) {
-      return
-    }
+    val threadDescriptor = extractCurrentThreadDescriptor()
 
     val chanState = ChanState(
-      DescriptorParcelable.fromDescriptor(boardDescriptor),
-      DescriptorParcelable.fromDescriptor(threadDescriptor)
+      board = DescriptorParcelable.fromDescriptor(boardDescriptor),
+      thread = threadDescriptor?.let { DescriptorParcelable.fromDescriptor(it) }
     )
 
     outState.putParcelable(STATE_KEY, chanState)
@@ -441,11 +552,20 @@ class StartActivity :
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
 
+    if (::windowLayoutMetricsManager.isInitialized) {
+      windowLayoutMetricsManager.updateFromActivity(this)
+    }
+
+    if (::themeEngine.isInitialized) {
+      themeEngine.refreshDynamicThemeIfChanged(this)
+    }
+
     if (AndroidUtils.isAndroidQ && !kurobaSettings.application.ignoreDarkNightMode.readBlocking()) {
       applyLightDarkThemeIfNeeded(newConfig)
     }
 
     globalWindowInsetsManager.updateDisplaySize(this)
+    reconcileLayoutModeIfNeeded()
   }
 
   private fun applyLightDarkThemeIfNeeded(newConfig: Configuration) {
@@ -510,8 +630,20 @@ class StartActivity :
     startActivityForResult(intent, requestCode)
   }
 
+  override fun onPause() {
+    super.onPause()
+
+    if (::mediaPeekOverlayController.isInitialized) {
+      mediaPeekOverlayController.dismissPeek(withHaptic = false)
+    }
+  }
+
   override fun onResume() {
     super.onResume()
+
+    if (::themeEngine.isInitialized) {
+      themeEngine.refreshDynamicThemeIfChanged(this)
+    }
 
     // Revoking a permission kills the app process so checking it every time the activity is resumed is enough to
     // notice that the user has revoked the notifications permission in the Android settings.

@@ -1,95 +1,89 @@
-@file:Suppress("all")
-
 package com.github.k1rakishou.chan.features.settings.screen
 
 import android.content.Context
+import com.github.k1rakishou.chan.R
+import com.github.k1rakishou.chan.core.helper.DialogFactory
 import com.github.k1rakishou.chan.features.settings.SettingsScreen
+import com.github.k1rakishou.chan.features.settings.setting.SettingUiElement
+import com.github.k1rakishou.chan.ui.helper.AppResources
+import com.github.k1rakishou.v2.ApplicationSettings
+import com.github.k1rakishou.v2.KurobaSettings
+import com.github.k1rakishou.v2.parameters.CloudCaptchaSolverConsent
+import com.github.k1rakishou.v2.settings.AbstractKurobaSetting
 
-class CaptchaSolversSettingsScreenBuilder : SettingsScreenBuilder {
+class CaptchaSolversSettingsScreenBuilder(
+  private val kurobaSettings: KurobaSettings,
+  private val appResources: AppResources
+) : SettingsScreenBuilder {
+
   override suspend fun build(
     context: Context,
     settingActions: SettingActions,
     settingsScreen: SettingsScreen
   ) {
-    // TODO:
+    with(settingsScreen) {
+      buildChan4CloudCaptchaGroup()
+    }
   }
 
-//  override suspend fun buildGroups(): List<SettingsGroup.SettingsGroupBuilder> {
-//    return listOf(
-//      buildTwoCaptchaSettingsGroup()
-//    )
-//  }
-//
-//  private fun buildTwoCaptchaSettingsGroup(): SettingsGroup.SettingsGroupBuilder {
-//    val identifier = CaptchaSolversScreen.TwoCaptchaSettingsGroup
-//
-//    return SettingsGroup.SettingsGroupBuilder(
-//      groupIdentifier = identifier,
-//      buildFunction = {
-//        val group = SettingsGroup(
-//          groupTitle = context.getString(R.string.two_captcha_solver_group),
-//          groupIdentifier = identifier
-//        )
-//
-//        group += BooleanSettingDeprecated.createBuilder(
-//          context = context,
-//          identifier = CaptchaSolversScreen.TwoCaptchaSettingsGroup.TwoCaptchaSolverEnabled,
-//          topDescriptionIdFunc = { R.string.two_captcha_solver_group },
-//          setting = ChanSettings.twoCaptchaSolverEnabled
-//        )
-//
-//        group += InputSettingDeprecated.createBuilder<String>(
-//          context = context,
-//          identifier = CaptchaSolversScreen.TwoCaptchaSettingsGroup.TwoCaptchaSolverUrl,
-//          topDescriptionIdFunc = { R.string.two_captcha_solver_url },
-//          bottomDescriptionStringFunc = {
-//            getString(R.string.two_captcha_solver_url_description) + "\n\n" + ChanSettings.twoCaptchaSolverUrl.get()
-//          },
-//          setting = ChanSettings.twoCaptchaSolverUrl,
-//          dependsOnSetting = ChanSettings.twoCaptchaSolverEnabled,
-//          inputType = DialogFactory.DialogInputType.String
-//        )
-//
-//        group += InputSettingDeprecated.createBuilder<String>(
-//          context = context,
-//          identifier = CaptchaSolversScreen.TwoCaptchaSettingsGroup.TwoCaptchaSolverApiKey,
-//          topDescriptionIdFunc = { R.string.two_captcha_solver_api_key },
-//          bottomDescriptionStringFunc = {
-//            val tokenTrimmed = StringUtils.formatToken(ChanSettings.twoCaptchaSolverApiKey.get())
-//
-//            getString(R.string.two_captcha_solver_api_key_description) + "\n\n" + tokenTrimmed
-//          },
-//          setting = ChanSettings.twoCaptchaSolverApiKey,
-//          dependsOnSetting = ChanSettings.twoCaptchaSolverEnabled,
-//          inputType = DialogFactory.DialogInputType.String
-//        )
-//
-//        group += LinkSettingDeprecated.createBuilder(
-//          context = context,
-//          identifier = CaptchaSolversScreen.TwoCaptchaSettingsGroup.TwoCaptchaSolverValidate,
-//          topDescriptionIdFunc = { R.string.two_captcha_solver_validate },
-//          bottomDescriptionIdFunc = { R.string.two_captcha_solver_validate_description },
-//          dependsOnSetting = ChanSettings.twoCaptchaSolverEnabled,
-//          callback = {
-//            val loadingController = LoadingViewController(context, true)
-//            navigationController.presentController(loadingController)
-//
-//            val balanceResultString = try {
-//              twoCaptchaCheckBalanceUseCase.execute(Unit)
-//            } finally {
-//              loadingController.stopPresenting()
-//            }
-//
-//            dialogFactory.createSimpleInformationDialog(
-//              context,
-//              titleText = getString(R.string.two_captcha_solver_validate_result_title),
-//              balanceResultString
-//            )
-//          }
-//        )
-//
-//        group
-//      }
-//    )
-//  }
+  private suspend fun SettingsScreen.buildChan4CloudCaptchaGroup() {
+    addGroup(
+      key = "Chan4CloudCaptchaSolverGroup",
+      title = appResources.string(R.string.settings_captcha_solver_chan4_group)
+    ) {
+      addSetting(
+        SettingUiElement.Items(
+          title = { appResources.string(R.string.settings_captcha_cloud_solver_mode) },
+          description = { appResources.string(R.string.settings_captcha_cloud_solver_mode_description) },
+          items = CloudCaptchaSolverConsent.entries.toList(),
+          itemNameMapper = { mode ->
+            when (mode) {
+              CloudCaptchaSolverConsent.Unset -> appResources.string(R.string.settings_captcha_cloud_solver_ask)
+              CloudCaptchaSolverConsent.Enabled -> appResources.string(R.string.settings_captcha_cloud_solver_enabled)
+              CloudCaptchaSolverConsent.Disabled -> appResources.string(R.string.settings_captcha_cloud_solver_disabled)
+            }
+          },
+          setting = kurobaSettings.application.cloudCaptchaSolverConsent
+            as AbstractKurobaSetting<CloudCaptchaSolverConsent, CloudCaptchaSolverConsent>
+        )
+      )
+
+      addSetting(
+        SettingUiElement.Bool(
+          title = { appResources.string(R.string.settings_captcha_headless_solve) },
+          description = { appResources.string(R.string.settings_captcha_headless_solve_description) },
+          setting = kurobaSettings.application.useHeadlessCloudCaptchaSolver
+        )
+      )
+
+      addSetting(
+        SettingUiElement.Input(
+          title = { appResources.string(R.string.settings_captcha_cloud_solver_url) },
+          description = {
+            val current = kurobaSettings.application.cloudCaptchaSolverBaseUrl.read()
+              .ifBlank { ApplicationSettings.DEFAULT_CLOUD_CAPTCHA_SOLVER_URL }
+            appResources.string(R.string.settings_captcha_cloud_solver_url_description, current)
+          },
+          dialogInputType = DialogFactory.DialogInputType.String,
+          setting = kurobaSettings.application.cloudCaptchaSolverBaseUrl
+        )
+      )
+
+      addSetting(
+        SettingUiElement.Bool(
+          title = { appResources.string(R.string.settings_captcha_contribute) },
+          description = { appResources.string(R.string.settings_captcha_contribute_description) },
+          setting = kurobaSettings.application.contributeCaptchas
+        )
+      )
+
+      addSetting(
+        SettingUiElement.Bool(
+          title = { appResources.string(R.string.settings_captcha_spam_filter_workarounds) },
+          description = { appResources.string(R.string.settings_captcha_spam_filter_workarounds_description) },
+          setting = kurobaSettings.application.useChan4SpamFilterWorkarounds
+        )
+      )
+    }
+  }
 }

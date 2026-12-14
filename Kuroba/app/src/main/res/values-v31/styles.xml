@@ -1,33 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Chan.DefaultTheme" parent="Theme.MaterialComponents.NoActionBar">
-        <!-- These colors define how the window will look like before the main activity is created. -->
-        <!-- Unfortunately we can\'t change these colors in runtime so it will always be like this.-->
-        <item name="android:statusBarColor">#090909</item>
-        <item name="android:navigationBarColor">#090909</item>
-        <item name="android:windowBackground">#171616</item>
+    <style name="Chan.DefaultTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@android:color/system_neutral1_10</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_10</item>
         <item name="windowActionModeOverlay">true</item>
-        <item name="android:windowSplashScreenBackground">#171616</item>
 
-        <item name="colorPrimary">#212121</item>
-        <item name="colorPrimaryDark">#090909</item>
-        <item name="colorAccent">#707070</item>
-        <item name="colorSecondary">#212121</item>
-        <item name="colorError">#ff4444</item>
-        <item name="android:textColor">#aeaed6</item>
-        <item name="android:textColorHighlight">#707070</item>
-        <item name="colorControlHighlight">#707070</item>
-        <item name="android:colorControlHighlight">#707070</item>
-        <item name="colorControlActivated">#151515</item>
+        <item name="colorPrimary">@android:color/system_accent1_600</item>
+        <item name="colorPrimaryDark">@android:color/system_accent1_700</item>
+        <item name="colorAccent">@android:color/system_accent1_600</item>
+        <item name="colorSecondary">@android:color/system_accent2_600</item>
+        <item name="colorError">#B3261E</item>
+        <item name="android:textColor">@android:color/system_neutral1_900</item>
+        <item name="android:textColorHighlight">@android:color/system_accent1_100</item>
+        <item name="colorControlHighlight">@android:color/system_accent1_100</item>
+        <item name="android:colorControlHighlight">@android:color/system_accent1_100</item>
+        <item name="colorControlActivated">@android:color/system_accent1_600</item>
     </style>
 
-    <style name="Chan.DebugTheme" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="android:statusBarColor">#090909</item>
-        <item name="android:navigationBarColor">#090909</item>
-        <item name="android:windowBackground">#171616</item>
+    <style name="Chan.DebugTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@android:color/system_neutral1_900</item>
         <item name="windowActionModeOverlay">true</item>
-        <item name="android:windowSplashScreenBackground">#171616</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_900</item>
 
         <!-- These must use the Magenta color so it's easy for us to see what UI elements we forgot to apply colors to-->
         <item name="colorPrimary">#FF00FF</item>

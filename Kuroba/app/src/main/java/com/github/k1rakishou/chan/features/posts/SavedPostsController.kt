@@ -16,8 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.Card
-import androidx.compose.material.Divider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -354,8 +355,9 @@ class SavedPostsController(
             modifier = Modifier
               .fillMaxWidth()
               .wrapContentHeight()
-              .padding(2.dp)
-              .animateItem()
+              .padding(4.dp)
+              .animateItem(),
+            shape = RoundedCornerShape(12.dp)
           ) {
             Column(
               modifier = Modifier
@@ -370,9 +372,9 @@ class SavedPostsController(
               )
 
               groupedSavedReplies.savedReplyDataList.forEach { groupedSavedReplyData ->
-                Divider(
+                HorizontalDivider(
                   modifier = Modifier.padding(horizontal = 4.dp),
-                  color = chanTheme.dividerColorCompose,
+                  color = chanTheme.outlineVariantCompose,
                   thickness = 1.dp
                 )
 

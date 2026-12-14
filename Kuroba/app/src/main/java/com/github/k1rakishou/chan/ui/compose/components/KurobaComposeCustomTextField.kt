@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,15 +73,16 @@ fun KurobaComposeCustomTextField(
     TextStyle.Default.copy(color = actualTextColor, fontSize = fontSize.value)
   }
 
+  val isFocusedForIndicator by interactionSource.collectIsFocusedAsState()
   val indicatorLineModifier = if (drawBottomIndicator) {
-    val indicatorColorState = textFieldColors.indicatorColor(
-      enabled = enabled,
-      isError = false,
-      interactionSource = interactionSource
-    )
+    val indicatorColor = when {
+      !enabled -> textFieldColors.disabledIndicatorColor
+      isFocusedForIndicator -> textFieldColors.focusedIndicatorColor
+      else -> textFieldColors.unfocusedIndicatorColor
+    }
 
     Modifier.drawIndicatorLine(
-      color = indicatorColorState.value,
+      color = indicatorColor,
       lineWidth = 2.dp,
       verticalOffset = 2.dp
     )
@@ -105,9 +106,9 @@ fun KurobaComposeCustomTextField(
         exit = fadeOut()
       ) {
         val alpha = if (enabled) {
-          ContentAlpha.medium
+          KurobaContentAlpha.medium
         } else {
-          ContentAlpha.disabled
+          KurobaContentAlpha.disabled
         }
 
         val hintColor = remember(key1 = parentBackgroundColor, key2 = alpha) {
@@ -207,15 +208,16 @@ fun KurobaComposeCustomTextField(
     TextStyle.Default.copy(color = actualTextColor, fontSize = fontSize.value)
   }
 
+  val isFocusedForIndicator by interactionSource.collectIsFocusedAsState()
   val indicatorLineModifier = if (drawBottomIndicator) {
-    val indicatorColorState = textFieldColors.indicatorColor(
-      enabled = enabled,
-      isError = false,
-      interactionSource = interactionSource
-    )
+    val indicatorColor = when {
+      !enabled -> textFieldColors.disabledIndicatorColor
+      isFocusedForIndicator -> textFieldColors.focusedIndicatorColor
+      else -> textFieldColors.unfocusedIndicatorColor
+    }
 
     Modifier.drawIndicatorLine(
-      color = indicatorColorState.value,
+      color = indicatorColor,
       lineWidth = 2.dp,
       verticalOffset = 2.dp
     )
@@ -239,9 +241,9 @@ fun KurobaComposeCustomTextField(
         exit = fadeOut()
       ) {
         val alpha = if (enabled) {
-          ContentAlpha.medium
+          KurobaContentAlpha.medium
         } else {
-          ContentAlpha.disabled
+          KurobaContentAlpha.disabled
         }
 
         val hintColor = remember(key1 = parentBackgroundColor, key2 = alpha) {

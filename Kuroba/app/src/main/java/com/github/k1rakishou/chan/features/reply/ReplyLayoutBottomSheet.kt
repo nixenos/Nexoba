@@ -9,15 +9,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FixedThreshold
-import androidx.compose.material.SwipeableDefaults
-import androidx.compose.material.ThresholdConfig
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Density
@@ -50,9 +53,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
+private val SheetFixedThresholdDp = 52.dp
+private val SheetVelocityThresholdDp = 125.dp
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ReplyLayoutBottomSheet(
   modifier: Modifier = Modifier,
@@ -69,7 +74,7 @@ fun ReplyLayoutBottomSheet(
 ) {
   val density = LocalDensity.current
   val windowInsets = LocalWindowInsets.current
-  val threshold = remember { FixedThreshold(52.dp) }
+  val thresholdPx = with(density) { SheetFixedThresholdDp.toPx() }
 
   val toolbarHeight = dimensionResource(id = R.dimen.toolbar_height)
   val replyAttachables by replyLayoutState.attachables
@@ -208,13 +213,32 @@ fun ReplyLayoutBottomSheet(
       }
     )
 
+    val sheetShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
+
     Column(
       modifier = Modifier
         .offset { IntOffset(x = 0, y = dragOffsetAnimatable.value) }
         .fillMaxSize()
+        .clip(sheetShape)
         .consumeClicks(enabled = replyLayoutAnimationState > ReplyLayoutAnimationState.Collapsed)
-        .background(chanTheme.backColorCompose)
+        .background(chanTheme.surfaceContainerHighCompose, sheetShape)
     ) {
+      if (currentReplyLayoutAnimationState > ReplyLayoutAnimationState.Collapsed) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          Box(
+            modifier = Modifier
+              .width(32.dp)
+              .height(4.dp)
+              .clip(RoundedCornerShape(2.dp))
+              .background(chanTheme.textColorHintCompose.copy(alpha = 0.45f))
+          )
+        }
+      }
       val targetReplyLayoutHeight = remember(
         density,
         maxPositionY,
@@ -254,7 +278,7 @@ fun ReplyLayoutBottomSheet(
               currentPositionY = dragOffsetAnimatable.value,
               dragStartPositionY = dragStartPositionY,
               lastDragPosition = lastDragPosition,
-              threshold = threshold,
+              thresholdPx = thresholdPx,
               replyLayoutState = replyLayoutState,
               draggableState = draggableState,
               velocity = velocity,
@@ -276,7 +300,6 @@ fun ReplyLayoutBottomSheet(
   }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 private suspend fun performFling(
   density: Density,
   anchors: Map<ReplyLayoutAnimationState, Int>,
@@ -284,7 +307,7 @@ private suspend fun performFling(
   currentPositionY: Int,
   dragStartPositionY: IntState,
   lastDragPosition: IntState,
-  threshold: FixedThreshold,
+  thresholdPx: Float,
   replyLayoutState: ReplyLayoutState,
   draggableState: DraggableState,
   velocity: Float,
@@ -298,7 +321,7 @@ private suspend fun performFling(
     anchors = anchorsUpdated.value,
     lastPosition = dragStartPositionY.intValue,
     position = currentPositionY,
-    threshold = threshold,
+    thresholdPx = thresholdPx,
     velocity = velocity
   ) ?: ReplyLayoutAnimationState.Collapsed
 
@@ -334,22 +357,21 @@ private suspend fun performFling(
   }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 private fun <T> keyByPosition(
   density: Density,
   anchors: Map<T, Int>,
   lastPosition: Int,
   position: Int,
-  threshold: ThresholdConfig,
+  thresholdPx: Float,
   velocity: Float
 ): T? {
   val targetValue = computeTarget(
     offset = position,
     lastValue = lastPosition,
     anchors = anchors.values,
-    thresholds = { a, b -> with(threshold) { density.computeThreshold(a.toFloat(), b.toFloat()) } },
+    thresholds = { a, b -> a.toFloat() + thresholdPx * sign((b - a).toFloat()) },
     velocity = velocity,
-    velocityThreshold = with(density) { SwipeableDefaults.VelocityThreshold.toPx() }
+    velocityThreshold = with(density) { SheetVelocityThresholdDp.toPx() }
   )
 
   return anchors.entries

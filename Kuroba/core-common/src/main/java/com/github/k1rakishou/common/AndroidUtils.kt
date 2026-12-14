@@ -184,18 +184,32 @@ object AndroidUtils {
   }
 
   @JvmStatic
+  @Suppress("DEPRECATION")
   fun getDisplaySize(context: Context): Point {
+    val activity = context as? Activity
+    if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val bounds = activity.windowManager.currentWindowMetrics.bounds
+      return Point(bounds.width(), bounds.height())
+    }
+
     val displayMetrics = DisplayMetrics()
-    val windowManager = (context as Activity).getWindowManager()
-    windowManager.getDefaultDisplay().getMetrics(displayMetrics)
+    val windowManager = (context as Activity).windowManager
+    windowManager.defaultDisplay.getMetrics(displayMetrics)
 
     return Point(displayMetrics.widthPixels, displayMetrics.heightPixels)
   }
 
+  @Suppress("DEPRECATION")
   fun getRealDisplaySize(context: Context): Point {
+    val activity = context as? Activity
+    if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val bounds = activity.windowManager.currentWindowMetrics.bounds
+      return Point(bounds.width(), bounds.height())
+    }
+
     val displayMetrics = DisplayMetrics()
-    val windowManager = (context as Activity).getWindowManager()
-    windowManager.getDefaultDisplay().getRealMetrics(displayMetrics)
+    val windowManager = (context as Activity).windowManager
+    windowManager.defaultDisplay.getRealMetrics(displayMetrics)
 
     return Point(displayMetrics.widthPixels, displayMetrics.heightPixels)
   }

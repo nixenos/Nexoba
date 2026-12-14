@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.github.k1rakishou.chan"
     android:installLocation="internalOnly">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -168,7 +167,7 @@
             android:name=".features.view.media.MediaViewerActivity"
             android:launchMode="singleTask"
             android:theme="@style/Chan.TranslucentActivityTheme"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:exported="true">
 
             <intent-filter>
@@ -215,7 +214,7 @@
             android:name=".core.receiver.DiagnosticsBroadcastReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.github.k1rakishou.chan.perform_thread_stack_dump"/>
+                <action android:name="${diagnosticsAction}"/>
             </intent-filter>
         </receiver>
 

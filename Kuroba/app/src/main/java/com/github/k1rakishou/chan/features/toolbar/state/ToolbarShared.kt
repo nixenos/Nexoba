@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,7 +135,7 @@ internal fun ToolbarClickableIcon(
 
   val drawableId by toolbarMenuItem.drawableIdState
 
-  val alpha = if (enabled) DefaultAlpha else ContentAlpha.disabled
+  val alpha = if (enabled) DefaultAlpha else KurobaContentAlpha.disabled
 
   val rotationAnimatable = remember { Animatable(initialValue = 0f) }
 

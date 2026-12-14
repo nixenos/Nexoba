@@ -1,4 +1,4 @@
-KurobaEx is a fast Android app for browsing imageboards, such as 4chan. It's a fork of Kuroba. This fork provides lots of new features:
+Nexoba is a fast Android app for browsing imageboards such as 4chan, forked from Kuroba-Experimental with Material You (Material 3) styling, foldable & adaptive multi-window support, Chance-inspired 4chan captcha resolving, and live media peeking & thread preloading. Key features:
 
 * New technological stack (Kotlin, RxJava/Coroutines, Room etc).
 * On demand content loading (includes prefetching, youtube videos titles and durations fetching, inlined files size fetching etc).
@@ -17,6 +17,10 @@ KurobaEx is a fast Android app for browsing imageboards, such as 4chan. It's a f
 * New Media Viewer. It was rewritten from scratch and now lives in a separate activity. It now also supports stuff like viewing links to media files shared into the app.
 * Thread downloader with ability to export threads as HTML pages with all downloaded media.
 * Composite catalogs (ability to combine multiple boards of any available sites (except archives) together into a single catalog).
+* Material You (Android 12+ Dynamic Color) & Material 3 visual redesign with AMOLED Pure Black option.
+* Foldable & multi-window adaptive layouts (seamless live 2-pane Split <-> 1-pane Slide transitions).
+* Press-and-hold live media peeking (Obscured/Small/Full size) and thread-wide media preloading with disk-cached video playback.
+* Opt-in 4chan captcha resolver with headless/interactive solving and slider auto-alignment.
 * Mpv video player.
 * Lots of other tiny improvements.
 

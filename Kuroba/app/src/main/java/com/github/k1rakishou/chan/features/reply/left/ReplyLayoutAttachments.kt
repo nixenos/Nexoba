@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -197,7 +197,7 @@ private fun AttachedMediaThumbnail(
   val density = LocalDensity.current
 
   val mediaHeightPx = with(density) { mediaHeight.roundToPx() }
-  val alpha = if (replyLayoutEnabled) ContentAlpha.high else ContentAlpha.disabled
+  val alpha = if (replyLayoutEnabled) KurobaContentAlpha.high else KurobaContentAlpha.disabled
 
   Box(
     modifier = Modifier

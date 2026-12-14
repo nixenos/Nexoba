@@ -1,114 +1,60 @@
+# Nexoba
 
-# Kuroba Experimental
+**Nexoba** is a modernized Android imageboard client forked from [Kuroba-Experimental](https://github.com/K1rakishou/Kuroba-Experimental) and enhanced with features adapted from [Chance](https://github.com/moffatman/chance), built around **Material You (Material 3)**, **live foldable / multi-window adaptation**, **advanced 4chan captcha solving**, and **smart media preview & prefetching**.
 
-### [Latest stable release](https://github.com/K1rakishou/Kuroba-Experimental/releases/latest)
+## Key Highlights
 
-### [Latest beta version](https://github.com/K1rakishou/Kuroba-Experimental-beta/releases/latest)
+- **Material You Dynamic Color & Material 3 Overhaul**
+  - Native Android 12+ (`API 31+`) dynamic wallpaper palettes via `dynamicDarkColorScheme` / `dynamicLightColorScheme`, with automatic Android 8.1–11 `WallpaperManager` extraction and API 23–26 fallback.
+  - Harmonized 4chan semantic colors (`>greentext`, poster names, quote links) guaranteed to meet WCAG AA contrast ($\ge 4.5:1$).
+  - Pure Black AMOLED dark mode option, automatic Follow System Dark/Light switching, and full preservation of `Kuroneko`, `Shironeko`, and custom JSON v1.2 themes.
+  - 100% migrated from Compose Material 2 to Jetpack Compose Material 3 (`1.4.0`) and `Theme.Material3.DayNight.NoActionBar`.
 
-KurobaEx is a fast Android app for browsing imageboards, such as 4chan and 8chan. It's a fork of Kuroba. This fork provides lots of new features:
+- **Adaptive Foldable & Multi-Window Layout Engine**
+  - Live `WindowLayoutMetricsManager` powered by `androidx.window` (`WindowMetricsCalculator` + `WindowInfoTracker`).
+  - Seamless in-place `Split` $\leftrightarrow$ `Slide` switching when folding/unfolding devices like Pixel Fold or resizing multi-window panes — **without Activity recreation or losing the open catalog/thread**.
+  - Hinge-aware `SplitNavigationControllerLayout` that snaps the pane divider to vertical separating `FoldingFeature` hinges.
+  - Narrow-screen safety collapse (`< 520dp`) even when manual `Split` mode is selected.
 
-- New technological stack (Kotlin, RxJava/Coroutines, Room etc).
+- **4chan Captcha Resolver (Ported from Chance)**
+  - Supports both modern `/solve2` task challenges (image selection & letter tasks) and legacy `/solve` text + slider captchas.
+  - Pure-Kotlin image alignment (`Chan4CaptchaImageAligner`) for automated slider positioning.
+  - Opt-in cloud ML solver (`https://captcha.chance.surf` default, customizable endpoint) with headless confident auto-solve, pre-filled interactive fallback, reusable challenge cache, `mpcd` hCaptcha WebView escalation, spam-filter delay tracking, and opt-in contribution (`/json.php`).
 
-- On demand content loading (includes prefetching, youtube videos titles and durations fetching, inlined files size fetching etc).
+- **Media Preview & Prefetch Engine (Ported from Chance)**
+  - Reactive `AttachmentCacheRegistry` with automatic HQ thumbnail upgrades as full media hits disk.
+  - Video disk-cache playback fix for both ExoPlayer and MPV (`CacheFileType.PostMediaFull` checked before network streaming).
+  - Thread-level manual & automatic attachment preloading (`ThreadAttachmentPrefetchManager`) with Wi-Fi drop guards and cancelable progress.
+  - `MediaViewer` $\pm 1$ adjacent preloading and press-and-hold **Image Peeking** (`MediaPeekOverlayController`) with blur/scale gestures and hardware mouse/stylus hover preview.
 
-- Third-party archives support.
+- **Kuroba-Experimental Foundation & Backup Compatibility**
+  - Package ID `ovh.nixenos.nexoba` (`.beta` / `.dev` for non-release builds) allows side-by-side installation with KurobaEx.
+  - Preserves Room database filenames and backup formats so KurobaEx backups import directly into Nexoba.
 
-- New thread navigation (tabs).
+## Documentation
 
-- New in-app navigation (bottom nav bar).
+| Document | Description |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Module layout, DI graph, threading, JNI/Room compatibility locks |
+| [Captcha Resolver](docs/CAPTCHA_RESOLVER.md) | 4chan solver architecture, cloud endpoints, slider aligner, hCaptcha & privacy |
+| [Preview & Prefetch](docs/PREVIEW_AND_PREFETCH.md) | Cache registry, video cache fix, thread preloading, Image Peeking gestures |
+| [Material You Theming](docs/MATERIAL_YOU_THEMING.md) | Dynamic Color pipeline, WCAG contrast harmonization, Material 3 styling |
+| [Foldable & Adaptive Layout](docs/FOLDABLE_AND_ADAPTIVE_LAYOUT.md) | Breakpoint matrix, live Split↔Slide switching, hinge alignment |
+| [Migration from KurobaEx](docs/MIGRATION_FROM_KUROBAEX.md) | Side-by-side install, importing backups, default behavior differences |
+| [Build & Release](docs/BUILD_AND_RELEASE.md) | Prerequisites, Gradle commands, build types, signing, CI/CD |
 
-- New bookmarks (they were fully rewritten from scratch, now use way less memory, don't use wakelocks, show separate notifications per thread (and notifications can be swiped away).
+## Quick Start (Build)
 
-- Edge-to-edge theme support.
+```bash
+cd Kuroba
+./gradlew :app:assembleDebug -PbuildType=2
+```
 
-- New database.
+Produces `Kuroba/app/build/outputs/apk/debug/Nexoba-dev.apk`. See [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md) for full instructions, release signing, and test commands.
 
-- 4chan global search support.
+## License & Attributions
 
-- Fully dynamic themes with Android Q Day/Night mode support.
+Nexoba is licensed under the **GNU General Public License v3.0 (GPLv3)** — see [COPYING.txt](COPYING.txt) and third-party notices in [Kuroba/app/src/main/assets/html/license.html](Kuroba/app/src/main/assets/html/license.html).
 
-- Per-site proxies.
-
-- Ability to attach multiple media files to reply, attach media files that was shared by external apps (even by some keyboards), attach remote media files by URL, etc.
-
-- New image downloader. Allows downloading images while the app is in background, retrying failed to download images, resolving duplicates, etc. 
-
-- New posting. Posting code was moved into a foreground service which now allows stuff like using automatic captcha solvers (2captcha API) seamlessly or queueing multiple replies in different threads (only one reply per thread).
-
-- New Media Viewer. It was rewritten from scratch and now lives in a separate activity. It now also supports stuff like viewing links to media files shared into the app.
-
-- Thread downloader with ability to export threads as HTML pages with all downloaded media.
-
-- Composite catalogs (ability to combine multiple boards of any available sites (except archives) together into a single catalog).
-
-- Mpv video player (downloadable).
-
-- Bookmark groups with ability to setup regex matchers to automatically move newly created bookmarks into them.
-
-- ~~Automatic captcha solver for 4chan captcha (See https://github.com/K1rakishou/4chanCaptchaSolver)~~
-
-- Lots of other tiny improvements.
-
-### Screenshots:
-
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/6.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/7.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/8.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/9.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/10.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/11.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/12.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/12.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/13.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/13.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/14.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/14.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/15.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/15.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/16.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/16.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/17.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/17.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/18.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/18.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/19.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/19.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/20.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/20.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/21.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/21.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/22.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/22.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/23.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/23.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/24.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/24.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/25.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/25.png)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/26.png" width=160>](fastlane/metadata/android/en-US/images/phoneScreenshots/26.png)
-
-##### Currently supported sites
-- 4Chan
-- Dvach
-- 8Kun (thanks to @jirn073-76)
-- Lainchan
-- Sushichan
-- Wired-7 (thanks to @Wired-7)
-- 370chan.info (thanks to @alcharkov)
-- Endchan
-- Kohlchan
-- Krautchan
-- 8chan.moe
-- Lefypol (thanks to @yuiopmbv)
-- Diochan (thanks to @Dashchanon)
-- ~~420Chan (thanks to @Lolzen)~~
-- ~~YesHoney (thanks to @SomeGuy719)~~
-- ~~Vhschan (thanks to @MrPurple666)~~
-- ~~Soyjak.party (thanks to @absurd-shaman)~~
-
-##### Currently supported 4chan archives
-- ArchivedMoe
-- ArchiveOfSins
-- B4k
-- DesuArchive
-- Fireden 
-- 4Plebs 
-- Warosu
-- ~~Nyafuu~~
-- ~~TokyoChronos~~
-- ~~Wakarimasen.moe~~
-- ~~RozenArcana~~
-
-## License
-[Kuroba is GPLv3](https://github.com/K1rakishou/Kuroba-Experimental/blob/develop/COPYING.txt), [licenses of the used libraries.](https://github.com/K1rakishou/Kuroba-Experimental/blob/develop/Kuroba/app/src/main/assets/html/licenses.html)
+- Forked from [Kuroba-Experimental](https://github.com/K1rakishou/Kuroba-Experimental) (GPLv3).
+- 4chan captcha resolution and media preview/prefetch designs adapted from [Chance](https://github.com/moffatman/chance) (GPLv3).

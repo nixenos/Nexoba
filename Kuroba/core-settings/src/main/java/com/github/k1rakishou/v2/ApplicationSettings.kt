@@ -5,7 +5,9 @@ import com.github.k1rakishou.v2.database.KurobaSettingsDatabase
 import com.github.k1rakishou.v2.parameters.BoardPostViewMode
 import com.github.k1rakishou.v2.parameters.BookmarksSortOrder
 import com.github.k1rakishou.v2.parameters.CatalogOrThreadSearchMode
+import com.github.k1rakishou.v2.parameters.CloudCaptchaSolverConsent
 import com.github.k1rakishou.v2.parameters.ImageGestureActionType
+import com.github.k1rakishou.v2.parameters.ImagePeekingMode
 import com.github.k1rakishou.v2.parameters.LayoutMode
 import com.github.k1rakishou.v2.parameters.NetworkContentAutoLoadMode
 import com.github.k1rakishou.v2.parameters.PostAlignmentMode
@@ -412,7 +414,7 @@ class ApplicationSettings(
     createBooleanSetting(KurobaSettingKey.Application.MoveBookmarksWithUnreadRepliesToTop, true)
   }
   val ignoreDarkNightMode by lazy {
-    createBooleanSetting(KurobaSettingKey.Application.IgnoreDarkNightMode, true)
+    createBooleanSetting(KurobaSettingKey.Application.IgnoreDarkNightMode, false)
   }
   val bookmarkGridViewWidth by lazy {
     createRangeSetting(
@@ -459,6 +461,91 @@ class ApplicationSettings(
   }
   val globalNsfwMode by lazy {
     createBooleanSetting(KurobaSettingKey.Application.GlobalNsfwMode, false)
+  }
+
+  // WS-2: 4chan Captcha Resolver (Chance port)
+  val cloudCaptchaSolverConsent by lazy {
+    createEnumSetting<CloudCaptchaSolverConsent>(
+      clazz = CloudCaptchaSolverConsent::class.java,
+      key = KurobaSettingKey.Application.CloudCaptchaSolverConsent,
+      default = CloudCaptchaSolverConsent.Unset
+    )
+  }
+  val useHeadlessCloudCaptchaSolver by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.UseHeadlessCloudCaptchaSolver, false)
+  }
+  val contributeCaptchas by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.ContributeCaptchas, false)
+  }
+  val cloudCaptchaSolverBaseUrl by lazy {
+    createStringSetting(
+      key = KurobaSettingKey.Application.CloudCaptchaSolverBaseUrl,
+      default = DEFAULT_CLOUD_CAPTCHA_SOLVER_URL
+    )
+  }
+  val useChan4SpamFilterWorkarounds by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.UseChan4SpamFilterWorkarounds, true)
+  }
+
+  // WS-3: Preview & Prefetch Engine (Chance port)
+  val autoCacheAttachmentsMode by lazy {
+    createEnumSetting<NetworkContentAutoLoadMode>(
+      clazz = NetworkContentAutoLoadMode::class.java,
+      key = KurobaSettingKey.Application.AutoCacheAttachmentsMode,
+      default = NetworkContentAutoLoadMode.None
+    )
+  }
+  val fullQualityThumbnailsMode by lazy {
+    createEnumSetting<NetworkContentAutoLoadMode>(
+      clazz = NetworkContentAutoLoadMode::class.java,
+      key = KurobaSettingKey.Application.FullQualityThumbnailsMode,
+      default = NetworkContentAutoLoadMode.None
+    )
+  }
+  val alwaysAutoloadTappedAttachment by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.AlwaysAutoloadTappedAttachment, true)
+  }
+  val prefetchMaxFileSizeMb by lazy {
+    createRangeSetting(
+      key = KurobaSettingKey.Application.PrefetchMaxFileSizeMb,
+      default = 20,
+      min = 5,
+      max = 50
+    )
+  }
+  val imagePeekingMode by lazy {
+    createEnumSetting<ImagePeekingMode>(
+      clazz = ImagePeekingMode::class.java,
+      key = KurobaSettingKey.Application.ImagePeekingMode,
+      default = ImagePeekingMode.Standard
+    )
+  }
+  val hoverPopupDelayMs by lazy {
+    createRangeSetting(
+      key = KurobaSettingKey.Application.HoverPopupDelayMs,
+      default = 0,
+      min = 0,
+      max = 1000
+    )
+  }
+
+  // WS-4: Material You & Dynamic Color
+  val useMaterialYou by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.UseMaterialYou, true)
+  }
+  val materialYouPureBlack by lazy {
+    createBooleanSetting(KurobaSettingKey.Application.MaterialYouPureBlack, false)
+  }
+  val materialYouSeedColor by lazy {
+    createIntSetting(KurobaSettingKey.Application.MaterialYouSeedColor, DEFAULT_MATERIAL_YOU_SEED_COLOR)
+  }
+
+  suspend fun isCloudCaptchaSolverEnabled(): Boolean {
+    return cloudCaptchaSolverConsent.read() == CloudCaptchaSolverConsent.Enabled
+  }
+
+  fun isCloudCaptchaSolverEnabledBlocking(): Boolean {
+    return cloudCaptchaSolverConsent.readBlocking() == CloudCaptchaSolverConsent.Enabled
   }
 
   fun mediaViewerOffscreenPagesCount(): Int {
@@ -534,11 +621,13 @@ class ApplicationSettings(
     var layoutMode = layoutMode.read()
 
     if (layoutMode == LayoutMode.Auto) {
-      if (applicationSettingsParameters.isTablet) {
-        layoutMode = LayoutMode.Split
+      layoutMode = if (applicationSettingsParameters.isTablet) {
+        LayoutMode.Split
       } else {
-        layoutMode = LayoutMode.Slide
+        LayoutMode.Slide
       }
+    } else if (layoutMode == LayoutMode.Split && applicationSettingsParameters.isNarrowScreen) {
+      layoutMode = LayoutMode.Slide
     }
 
     return layoutMode
@@ -586,5 +675,7 @@ class ApplicationSettings(
 
   companion object {
     const val EMPTY_JSON: String = "{}"
+    const val DEFAULT_CLOUD_CAPTCHA_SOLVER_URL: String = "https://captcha.chance.surf"
+    const val DEFAULT_MATERIAL_YOU_SEED_COLOR: Int = 0xFF5C6BC0.toInt()
   }
 }

@@ -12,13 +12,13 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
-enum class KurobaBuildType {
+enum class NexobaBuildType {
     Stable,
     Beta,
     Dev;
 
     companion object {
-        fun fromRaw(value: Int?): KurobaBuildType? {
+        fun fromRaw(value: Int?): NexobaBuildType? {
             return when (value) {
                 0 -> Stable
                 1 -> Beta
@@ -37,43 +37,57 @@ android {
     namespace = "com.github.k1rakishou.chan"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
-    val kurobaBuildType = KurobaBuildType.fromRaw(project.findProperty("buildType")?.toString()?.toInt())
-    when (kurobaBuildType) {
-        KurobaBuildType.Stable -> println("Using KurobaBuildType.Stable")
-        KurobaBuildType.Beta -> println("Using KurobaBuildType.Beta")
-        KurobaBuildType.Dev -> println("Using KurobaBuildType.Dev")
+    val nexobaBuildType = NexobaBuildType.fromRaw(project.findProperty("buildType")?.toString()?.toInt())
+    when (nexobaBuildType) {
+        NexobaBuildType.Stable -> println("Using NexobaBuildType.Stable")
+        NexobaBuildType.Beta -> println("Using NexobaBuildType.Beta")
+        NexobaBuildType.Dev -> println("Using NexobaBuildType.Dev")
         else -> error("Unknown buildType: ${project.findProperty("buildType")}")
     }
+
+    val nexobaRepoSlug = (project.findProperty("nexoba.repoSlug")?.toString() ?: "nixenos/Nexoba").trim()
+    val nexobaAutoUpdateEnabled = (project.findProperty("nexoba.autoUpdateEnabled")?.toString()?.toBoolean() ?: false)
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
 
-        applicationId = "com.github.k1rakishou.chan"
-        applicationIdSuffix = ""
-        buildConfigField("String", "BUILD_TYPE", "\"${kurobaBuildType.name}\"")
+        applicationId = "ovh.nixenos.nexoba"
+        applicationIdSuffix = when (nexobaBuildType) {
+            NexobaBuildType.Stable -> ""
+            NexobaBuildType.Beta -> ".beta"
+            NexobaBuildType.Dev -> ".dev"
+        }
+        val fullApplicationId = "${applicationId}${applicationIdSuffix}"
+        buildConfigField("String", "BUILD_TYPE", "\"${nexobaBuildType.name}\"")
+        buildConfigField("String", "REPO_SLUG", "\"${nexobaRepoSlug}\"")
+        buildConfigField("String", "REPO_URL", "\"https://github.com/${nexobaRepoSlug}\"")
+        buildConfigField("String", "RELEASES_API_URL", "\"https://api.github.com/repos/${nexobaRepoSlug}/releases\"")
+        buildConfigField("String", "CHANGELOGS_RAW_URL", "\"https://raw.githubusercontent.com/${nexobaRepoSlug}/develop/fastlane/metadata/android/en-US/changelogs\"")
+        buildConfigField("boolean", "AUTO_UPDATE_ENABLED", nexobaAutoUpdateEnabled.toString())
         // The commit hash changes with every commit which regenerates BuildConfig (and recompiles everything that uses
         // it) and invalidates the configuration cache. Only use the real hash for builds that are published.
-        val commitHash = when (kurobaBuildType) {
-            KurobaBuildType.Stable,
-            KurobaBuildType.Beta -> gitHashProvider.get()
-            KurobaBuildType.Dev -> "dev-build"
+        val commitHash = when (nexobaBuildType) {
+            NexobaBuildType.Stable,
+            NexobaBuildType.Beta -> gitHashProvider.get()
+            NexobaBuildType.Dev -> "dev-build"
         }
         buildConfigField("String", "COMMIT_HASH", "\"${commitHash}\"")
-        manifestPlaceholders["fileProviderAuthority"] = "${defaultConfig.applicationId}.fileprovider"
+        manifestPlaceholders["fileProviderAuthority"] = "${fullApplicationId}.fileprovider"
+        manifestPlaceholders["diagnosticsAction"] = "${fullApplicationId}.perform_thread_stack_dump"
         manifestPlaceholders["appTheme"] = "@style/Chan.DefaultTheme"
 
-        when (kurobaBuildType) {
-          KurobaBuildType.Stable -> {
-              manifestPlaceholders["appName"] = "KurobaEx"
+        when (nexobaBuildType) {
+          NexobaBuildType.Stable -> {
+              manifestPlaceholders["appName"] = "Nexoba"
               manifestPlaceholders["iconLoc"] = "@mipmap/ic_launcher_release"
           }
-          KurobaBuildType.Beta -> {
-              manifestPlaceholders["appName"] = "KurobaEx-beta"
+          NexobaBuildType.Beta -> {
+              manifestPlaceholders["appName"] = "Nexoba-beta"
               manifestPlaceholders["iconLoc"] = "@mipmap/ic_launcher_beta"
           }
-          KurobaBuildType.Dev -> {
-              manifestPlaceholders["appName"] = "KurobaEx-dev"
+          NexobaBuildType.Dev -> {
+              manifestPlaceholders["appName"] = "Nexoba-dev"
               manifestPlaceholders["iconLoc"] = "@mipmap/ic_launcher_dev"
           }
         }
@@ -169,15 +183,15 @@ android {
         variant.outputs
             .map { it as BaseVariantOutputImpl }
             .forEach { output ->
-                val apkNameSuffix = when (kurobaBuildType) {
-                  KurobaBuildType.Stable -> ""
-                  KurobaBuildType.Beta -> "beta"
-                  KurobaBuildType.Dev -> "dev"
+                val apkNameSuffix = when (nexobaBuildType) {
+                  NexobaBuildType.Stable -> ""
+                  NexobaBuildType.Beta -> "beta"
+                  NexobaBuildType.Dev -> "dev"
                 }
                 val abi = output.getFilter("ABI") ?: ""
 
                 output.outputFileName = buildString {
-                    append("KurobaEx")
+                    append("Nexoba")
 
                     if (apkNameSuffix.isNotEmpty()) {
                         append("-")
@@ -197,7 +211,7 @@ android {
         // Force Gradle to actually rebuild apk when we build it with a different buildType
         // (when nothing else was changed)
         variant.generateBuildConfigProvider.configure {
-            inputs.property("buildType", kurobaBuildType.name)
+            inputs.property("buildType", nexobaBuildType.name)
         }
     }
 
@@ -280,7 +294,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.window)
     implementation(libs.compose.ui)
-    implementation(libs.compose.material)
+    implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling)
     implementation(libs.compose.animation.graphics)
     implementation(libs.lifecycle.viewmodel.compose)

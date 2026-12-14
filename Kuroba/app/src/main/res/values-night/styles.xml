@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Chan.DefaultTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#141218</item>
+        <item name="windowActionModeOverlay">true</item>
+
+        <item name="colorPrimary">#D0BCFF</item>
+        <item name="colorPrimaryDark">#141218</item>
+        <item name="colorAccent">#D0BCFF</item>
+        <item name="colorSecondary">#CCC2DC</item>
+        <item name="colorError">#F2B8B5</item>
+        <item name="android:textColor">#E6E0E9</item>
+        <item name="android:textColorHighlight">#4F378B</item>
+        <item name="colorControlHighlight">#33D0BCFF</item>
+        <item name="android:colorControlHighlight">#33D0BCFF</item>
+        <item name="colorControlActivated">#D0BCFF</item>
+    </style>
+
+</resources>

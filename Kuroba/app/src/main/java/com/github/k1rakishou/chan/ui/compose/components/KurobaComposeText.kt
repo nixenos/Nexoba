@@ -1,7 +1,7 @@
 package com.github.k1rakishou.chan.ui.compose.components
 
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -74,7 +74,7 @@ fun KurobaComposeText(
   val actualTextColorPrimary = if (enabled) {
     textColorPrimary
   } else {
-    textColorPrimary.copy(alpha = ContentAlpha.disabled)
+    textColorPrimary.copy(alpha = KurobaContentAlpha.disabled)
   }
 
   ComposeText(

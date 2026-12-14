@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,7 +67,7 @@ internal fun FlagSelector(
   }
 
   val lastUsedFlagText = remember(key1 = lastUsedFlag) { lastUsedFlag.asUserReadableString() }
-  val flagSelectorAlpha = if (replyLayoutEnabled) ContentAlpha.high else ContentAlpha.disabled
+  val flagSelectorAlpha = if (replyLayoutEnabled) KurobaContentAlpha.high else KurobaContentAlpha.disabled
 
   Spacer(modifier = Modifier.height(16.dp))
 

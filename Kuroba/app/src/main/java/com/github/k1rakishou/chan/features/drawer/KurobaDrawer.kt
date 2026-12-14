@@ -107,7 +107,8 @@ fun KurobaDrawer(
   kurobaComposeBottomPanel: @Composable () -> Unit
 ) {
   val chanTheme = LocalChanTheme.current
-  val bgColor = chanTheme.backColorCompose
+  val bgColor = chanTheme.surfaceContainerCompose
+  val drawerShape = remember { RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp) }
 
   val kurobaDrawerState = mainControllerViewModel.kurobaDrawerState
   val historyControllerState by kurobaDrawerState.historyControllerState
@@ -119,7 +120,8 @@ fun KurobaDrawer(
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .background(bgColor)
+      .clip(drawerShape)
+      .background(bgColor, drawerShape)
   ) {
     BuildNavigationHistoryListHeader(
       textFieldState = searchState.textFieldState,

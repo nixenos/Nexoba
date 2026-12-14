@@ -66,6 +66,11 @@ import com.github.k1rakishou.chan.ui.captcha.AuthenticationLayoutCallback
 import com.github.k1rakishou.chan.ui.captcha.AuthenticationLayoutInterface
 import com.github.k1rakishou.chan.ui.captcha.CaptchaHolder
 import com.github.k1rakishou.chan.ui.captcha.CaptchaSolution
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeSlider
+import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeTextField
+import kotlinx.coroutines.launch
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeClickableIcon
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeErrorMessage
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeProgressIndicator
@@ -314,6 +319,13 @@ class Chan4CaptchaLayout(
     }
 
     val tasks = captchaInfo.data.tasks
+    val isCloudSolving by viewModel.isCloudSolving
+    val cloudGuessConfidence by viewModel.cloudGuessConfidence
+    val collapsedTaskIndices by viewModel.collapsedTaskIndices
+    val needsCloudConsentPrompt by viewModel.needsCloudConsentPrompt
+    val legacyTextAnswer by viewModel.legacyTextAnswer
+    val legacySlideOffset by viewModel.legacySlideOffset
+    val legacyCompositeBitmap by viewModel.legacyCompositeBitmap
 
     Box(
       modifier = Modifier
@@ -322,22 +334,145 @@ class Chan4CaptchaLayout(
         .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {
+        if (needsCloudConsentPrompt) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(chanTheme.backColorSecondaryCompose)
+              .padding(all = 12.dp)
+          ) {
+            KurobaComposeText(
+              text = stringResource(id = R.string.captcha_cloud_consent_title),
+              fontSize = 15.ktu
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            KurobaComposeText(
+              text = stringResource(id = R.string.captcha_cloud_consent_description),
+              color = chanTheme.textColorSecondaryCompose,
+              fontSize = 13.ktu
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.End
+            ) {
+              KurobaComposeTextBarButton(
+                onClick = { viewModel.onCloudConsentDecision(enableCloudSolver = false) },
+                text = stringResource(id = R.string.captcha_cloud_consent_disable)
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              KurobaComposeTextBarButton(
+                onClick = { viewModel.onCloudConsentDecision(enableCloudSolver = true) },
+                text = stringResource(id = R.string.captcha_cloud_consent_enable)
+              )
+            }
+          }
+          Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        if (isCloudSolving) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(10.dp))
+              .background(chanTheme.backColorSecondaryCompose)
+              .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            KurobaComposeText(
+              modifier = Modifier.weight(1f),
+              text = stringResource(id = R.string.captcha_cloud_solving_in_progress),
+              fontSize = 13.ktu
+            )
+            KurobaComposeTextBarButton(
+              onClick = { viewModel.cancelCloudSolve() },
+              text = stringResource(id = R.string.cancel)
+            )
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+        } else if (cloudGuessConfidence != null) {
+          val pct = ((cloudGuessConfidence ?: 0.0) * 100.0).toInt().coerceIn(0, 100)
+          KurobaComposeText(
+            modifier = Modifier.padding(bottom = 6.dp),
+            text = stringResource(id = R.string.captcha_cloud_guess_confidence, pct),
+            color = chanTheme.textColorSecondaryCompose,
+            fontSize = 12.ktu
+          )
+        }
+
         if (captchaInfo.data.isNoopChallenge()) {
           VerificationNotRequired()
+        } else if (captchaInfo.data.isLegacyTextCaptcha()) {
+          val maxSlide = captchaInfo.data.maxLegacySlide()
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(chanTheme.backColorSecondaryCompose)
+              .padding(all = 10.dp)
+          ) {
+            legacyCompositeBitmap?.let { bitmap ->
+              val ratio = if (bitmap.height > 0) bitmap.width.toFloat() / bitmap.height.toFloat() else 3f
+              Image(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .aspectRatio(ratio)
+                  .clip(RoundedCornerShape(8.dp))
+                  .kurobaClickable(
+                    bounded = true,
+                    onClick = { viewModel.autoAlignLegacyCaptchaAndSolve() }
+                  ),
+                bitmap = bitmap,
+                contentDescription = "4chan captcha image"
+              )
+            }
+
+            if (maxSlide > 0) {
+              Spacer(modifier = Modifier.height(8.dp))
+              KurobaComposeSlider(
+                modifier = Modifier.fillMaxWidth(),
+                value = legacySlideOffset.toFloat() / maxSlide.toFloat(),
+                onValueChange = { fraction ->
+                  viewModel.updateLegacySlideOffset((fraction * maxSlide).toInt())
+                }
+              )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            KurobaComposeTextField(
+              modifier = Modifier.fillMaxWidth(),
+              value = legacyTextAnswer,
+              onValueChange = { viewModel.updateLegacyTextAnswer(it) },
+              singleLine = true,
+              label = {
+                KurobaComposeText(text = stringResource(id = R.string.captcha_legacy_answer_hint))
+              }
+            )
+          }
         } else {
           for ((taskIndex, task) in tasks.withIndex()) {
             if (taskIndex > 0) {
               Spacer(modifier = Modifier.height(12.dp))
             }
 
+            val isCollapsed = taskIndex in collapsedTaskIndices
+            val selectedIndex = task.images.indexOfFirst { it.isSelected }
+
             Column(
               modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
                 .background(chanTheme.backColorSecondaryCompose)
                 .padding(all = 8.dp)
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .kurobaClickable(
+                    bounded = true,
+                    onClick = { viewModel.toggleTaskCollapsed(taskIndex) }
+                  ),
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 KurobaComposeText(
@@ -349,120 +484,131 @@ class Chan4CaptchaLayout(
 
                 Column(
                   modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                 ) {
                   CaptchaTaskTitle(task.title)
                 }
-              }
 
-              Spacer(
-                modifier = Modifier
-                  .wrapContentWidth()
-                  .height(8.dp)
-              )
-
-              FlowRow(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .wrapContentHeight(),
-                horizontalArrangement = Arrangement.spacedBy(
-                  space = 4.dp,
-                  alignment = Alignment.CenterHorizontally
-                ),
-                verticalArrangement = Arrangement.spacedBy(space = 10.dp),
-                maxItemsInEachRow = if (task.hasWideImages) 2 else Int.MAX_VALUE
-              ) {
-                for ((imageIndex, taskImage) in task.images.withIndex()) {
-                  val aspectRatio = taskImage.imageBitmap.width.toFloat() / taskImage.imageBitmap.height.toFloat()
-                  val isWideImage = aspectRatio > 1.5f
-
-                  val scale by animateFloatAsState(targetValue = if (taskImage.isSelected) 0.8f else 1.0f)
-
-                  Image(
-                    modifier = Modifier
-                      .background(chanTheme.backColorCompose)
-                      .weight(if (isWideImage) 1f else 0.5f)
-                      .aspectRatio(aspectRatio)
-                      .kurobaClickable(
-                        bounded = true,
-                        onClick = { viewModel.onCaptchaImageClicked(taskIndex, imageIndex) }
-                      )
-                      .scale(scale)
-                      .drawWithContent {
-                        drawContent()
-
-                        if (taskImage.isSelected) {
-                          drawRect(
-                            color = chanTheme.accentColorCompose,
-                            style = Stroke(
-                              width = 12.0f,
-                              pathEffect = PathEffect.dashPathEffect(floatArrayOf(24f, 24f), 0f)
-                            )
-                          )
-                        }
-
-                        if (task.drawFakeSliderAndNextButton()) {
-                          // Draw the "next" button
-                          run {
-                            val verticalPadding = 2.dp.toPx()
-                            val horizontalPadding = 4.dp.toPx()
-                            val buttonWidth =
-                              (nextButtonTextLayoutResult.size.width + horizontalPadding.toInt()).toFloat()
-                            val buttonHeight =
-                              (nextButtonTextLayoutResult.size.height + verticalPadding.toInt()).toFloat()
-
-                            translate(
-                              left = size.width - buttonWidth,
-                              top = 0f
-                            ) {
-                              drawRect(
-                                color = chanTheme.backColorCompose,
-                                size = Size(width = buttonWidth, height = buttonHeight)
-                              )
-
-                              translate(left = horizontalPadding / 2f, top = verticalPadding / 2f) {
-                                drawText(
-                                  textLayoutResult = nextButtonTextLayoutResult,
-                                  color = chanTheme.backColorCompose.resolveTextColor()
-                                )
-                              }
-                            }
-                          }
-
-                          // Draw the slider's thumb
-                          run {
-                            val sliderWidth = this.size.width
-                            val sliderHeight = this.size.height
-                            val sliderThumbSize = 6.dp.toPx()
-
-                            val thumbOffsetStep = (sliderWidth - (sliderThumbSize * 2)) / (task.images.size).toFloat()
-                            val thumbOffset = ((imageIndex + 1) * thumbOffsetStep) + sliderThumbSize
-
-                            drawCircle(
-                              color = if (ThemeEngine.isDarkColor(chanTheme.accentColorCompose)) {
-                                Color.White
-                              } else {
-                                Color.Black
-                              },
-                              center = Offset(x = thumbOffset, y = sliderHeight),
-                              radius = sliderThumbSize + 1.dp.toPx()
-                            )
-
-                            drawCircle(
-                              color = chanTheme.accentColorCompose,
-                              center = Offset(x = thumbOffset, y = sliderHeight),
-                              radius = sliderThumbSize
-                            )
-                          }
-                        }
-                      },
-                    bitmap = taskImage.imageBitmap,
-                    contentDescription = "Captcha task image"
+                if (isCollapsed && selectedIndex >= 0) {
+                  Spacer(modifier = Modifier.width(6.dp))
+                  KurobaComposeText(
+                    text = "#${selectedIndex + 1} ✓",
+                    color = chanTheme.accentColorCompose,
+                    fontSize = 13.ktu
                   )
                 }
+              }
 
-                if (task.images.size % 2 != 0 && task.hasWideImages) {
-                  Spacer(modifier = Modifier.weight(1f))
+              if (!isCollapsed) {
+                Spacer(
+                  modifier = Modifier
+                    .wrapContentWidth()
+                    .height(8.dp)
+                )
+
+                FlowRow(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                  horizontalArrangement = Arrangement.spacedBy(
+                    space = 4.dp,
+                    alignment = Alignment.CenterHorizontally
+                  ),
+                  verticalArrangement = Arrangement.spacedBy(space = 10.dp),
+                  maxItemsInEachRow = if (task.hasWideImages) 2 else Int.MAX_VALUE
+                ) {
+                  for ((imageIndex, taskImage) in task.images.withIndex()) {
+                    val aspectRatio = taskImage.imageBitmap.width.toFloat() / taskImage.imageBitmap.height.toFloat()
+                    val isWideImage = aspectRatio > 1.5f
+
+                    val scale by animateFloatAsState(targetValue = if (taskImage.isSelected) 0.8f else 1.0f)
+
+                    Image(
+                      modifier = Modifier
+                        .background(chanTheme.backColorCompose)
+                        .weight(if (isWideImage) 1f else 0.5f)
+                        .aspectRatio(aspectRatio)
+                        .kurobaClickable(
+                          bounded = true,
+                          onClick = { viewModel.onCaptchaImageClicked(taskIndex, imageIndex) }
+                        )
+                        .scale(scale)
+                        .drawWithContent {
+                          drawContent()
+
+                          if (taskImage.isSelected) {
+                            drawRect(
+                              color = chanTheme.accentColorCompose,
+                              style = Stroke(
+                                width = 12.0f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(24f, 24f), 0f)
+                              )
+                            )
+                          }
+
+                          if (task.drawFakeSliderAndNextButton()) {
+                            // Draw the "next" button
+                            run {
+                              val verticalPadding = 2.dp.toPx()
+                              val horizontalPadding = 4.dp.toPx()
+                              val buttonWidth =
+                                (nextButtonTextLayoutResult.size.width + horizontalPadding.toInt()).toFloat()
+                              val buttonHeight =
+                                (nextButtonTextLayoutResult.size.height + verticalPadding.toInt()).toFloat()
+
+                              translate(
+                                left = size.width - buttonWidth,
+                                top = 0f
+                              ) {
+                                drawRect(
+                                  color = chanTheme.backColorCompose,
+                                  size = Size(width = buttonWidth, height = buttonHeight)
+                                )
+
+                                translate(left = horizontalPadding / 2f, top = verticalPadding / 2f) {
+                                  drawText(
+                                    textLayoutResult = nextButtonTextLayoutResult,
+                                    color = chanTheme.backColorCompose.resolveTextColor()
+                                  )
+                                }
+                              }
+                            }
+
+                            // Draw the slider's thumb
+                            run {
+                              val sliderWidth = this.size.width
+                              val sliderHeight = this.size.height
+                              val sliderThumbSize = 6.dp.toPx()
+
+                              val thumbOffsetStep = (sliderWidth - (sliderThumbSize * 2)) / (task.images.size).toFloat()
+                              val thumbOffset = ((imageIndex + 1) * thumbOffsetStep) + sliderThumbSize
+
+                              drawCircle(
+                                color = if (ThemeEngine.isDarkColor(chanTheme.accentColorCompose)) {
+                                  Color.White
+                                } else {
+                                  Color.Black
+                                },
+                                center = Offset(x = thumbOffset, y = sliderHeight),
+                                radius = sliderThumbSize + 1.dp.toPx()
+                              )
+
+                              drawCircle(
+                                color = chanTheme.accentColorCompose,
+                                center = Offset(x = thumbOffset, y = sliderHeight),
+                                radius = sliderThumbSize
+                              )
+                            }
+                          }
+                        },
+                      bitmap = taskImage.imageBitmap,
+                      contentDescription = "Captcha task image"
+                    )
+                  }
+
+                  if (task.images.size % 2 != 0 && task.hasWideImages) {
+                    Spacer(modifier = Modifier.weight(1f))
+                  }
                 }
               }
             }
@@ -632,6 +778,8 @@ class Chan4CaptchaLayout(
       Spacer(modifier = Modifier.weight(1f))
 
       run {
+        val legacyAnswer by viewModel.legacyTextAnswer
+        val isCloudSolving by viewModel.isCloudSolving
         val buttonTextId = if (captchaInfo?.isNoopChallenge() == true) {
           R.string.send
         } else {
@@ -639,8 +787,8 @@ class Chan4CaptchaLayout(
         }
 
         KurobaComposeTextBarButton(
-          onClick = { verifyCaptcha(captchaInfo) },
-          enabled = captchaInfo != null && (captchaInfo.isFilledIn() || captchaInfo.isNoopChallenge()),
+          onClick = { verifyCaptcha(captchaInfo, legacyAnswer) },
+          enabled = !isCloudSolving && captchaInfo != null && (captchaInfo.isFilledIn(legacyAnswer) || captchaInfo.isNoopChallenge()),
           text = stringResource(id = buttonTextId)
         )
       }
@@ -651,18 +799,20 @@ class Chan4CaptchaLayout(
 
   private fun verifyCaptcha(
     captchaInfo: Chan4CaptchaLayoutViewModel.CaptchaInfo?,
+    legacyAnswer: String
   ) {
     if (captchaInfo == null) {
       return
     }
 
     val challenge = captchaInfo.challenge
+    val solutionText = captchaInfo.solution(legacyAnswer)
     val uuid = captchaHolder.generateCaptchaUuid()
 
     val solution = CaptchaSolution.ChallengeWithSolution(
       uuid = uuid,
       challenge = challenge,
-      solution = captchaInfo.solution()
+      solution = solutionText
     )
 
     val ttl = captchaInfo.ttlMillis()
@@ -671,9 +821,19 @@ class Chan4CaptchaLayout(
       return
     }
 
-    captchaHolder.addNewSolution(solution, ttl)
-    callback?.onAuthenticationComplete()
-    viewModel.resetCaptchaForced(chanDescriptor)
+    scope.launch {
+      viewModel.awaitSpamFilterDelayIfNeeded(captchaInfo)
+      val remainingTtl = captchaInfo.ttlMillis()
+      if (remainingTtl <= 0L) {
+        showToast(context, R.string.captcha_layout_captcha_already_expired)
+        return@launch
+      }
+
+      viewModel.recordPendingContributionForSubmit(captchaInfo, solutionText)
+      captchaHolder.addNewSolution(solution, remainingTtl)
+      callback?.onAuthenticationComplete()
+      viewModel.resetCaptchaForced(chanDescriptor)
+    }
   }
 
   private fun showCaptchaHelp() {

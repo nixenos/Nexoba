@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -445,7 +445,7 @@ class ThirdEyeSettingsController(context: Context) : BaseFloatingComposeControll
     val currentAlpha = if (enabled) {
       1f
     } else {
-      ContentAlpha.disabled
+      KurobaContentAlpha.disabled
     }
 
     ReorderableItem(

@@ -267,7 +267,7 @@ class ReportManager(
         return ReportRequest(
           title = title,
           body = body,
-          labels = listOf("KurobaEx", "New", "Crash")
+          labels = listOf("Nexoba", "New", "Crash")
         )
       }
 
@@ -275,7 +275,7 @@ class ReportManager(
         return ReportRequest(
           title = title,
           body = body,
-          labels = listOf("KurobaEx", "New", "Report")
+          labels = listOf("Nexoba", "New", "Report")
         )
       }
 

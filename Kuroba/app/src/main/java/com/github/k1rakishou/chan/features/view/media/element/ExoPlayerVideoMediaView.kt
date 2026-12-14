@@ -23,7 +23,6 @@ import com.github.k1rakishou.chan.features.view.media.helper.ExoPlayerWrapper
 import com.github.k1rakishou.chan.features.view.media.helper.MediaViewerBottomContainer
 import com.github.k1rakishou.chan.features.view.media.soundpost.ExoPlayerSyncTarget
 import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerActionStrip
-import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerBottomActionStrip
 import com.github.k1rakishou.chan.ui.theme.widget.ColorizableProgressBar
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils.getString
@@ -78,6 +77,7 @@ class ExoPlayerVideoMediaView(
       context = context,
       kurobaSettings = kurobaSettings,
       threadDownloadManager = threadDownloadManager,
+      cacheHandler = cacheHandler.get(),
       cachedHttpDataSourceFactory = cachedHttpDataSourceFactory,
       fileDataSourceFactory = fileDataSourceFactory,
       contentDataSourceFactory = contentDataSourceFactory,
@@ -116,9 +116,9 @@ class ExoPlayerVideoMediaView(
     bufferingProgressView = findViewById(R.id.buffering_progress_view)
 
     if (AppModuleAndroidUtils.isTablet) {
-      actionStrip = findViewById<MediaViewerBottomActionStrip>(R.id.left_action_strip)
+      actionStrip = findViewById<MediaViewerActionStrip>(R.id.left_action_strip)
     } else {
-      actionStrip = findViewById<MediaViewerBottomActionStrip>(R.id.bottom_action_strip)
+      actionStrip = findViewById<MediaViewerActionStrip>(R.id.bottom_action_strip)
     }
 
     val placeholderView = findViewById<FrameLayout>(R.id.view_player_controls_placeholder)

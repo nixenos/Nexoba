@@ -3,6 +3,7 @@ package com.github.k1rakishou.chan.core.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.github.k1rakishou.chan.BuildConfig
 import com.github.k1rakishou.core_logger.Logger
 import java.io.File
 
@@ -13,7 +14,7 @@ class DiagnosticsBroadcastReceiver : BroadcastReceiver() {
       ?: return
 
     when (action) {
-      // adb shell am broadcast -a com.github.k1rakishou.chan.perform_thread_stack_dump com.github.k1rakishou.chan.dev
+      // adb shell am broadcast -a ovh.nixenos.nexoba.dev.perform_thread_stack_dump ovh.nixenos.nexoba.dev
       THREAD_STACK_DUMP_ACTION -> dumpThreadStack(context)
       else -> {
         Logger.d(TAG, "onReceive() unknown action='${action}'")
@@ -50,7 +51,7 @@ class DiagnosticsBroadcastReceiver : BroadcastReceiver() {
 
   companion object {
     private const val TAG = "DiagnosticsBroadcastReceiver"
-    private const val THREAD_STACK_DUMP_ACTION = "com.github.k1rakishou.chan.perform_thread_stack_dump"
+    private const val THREAD_STACK_DUMP_ACTION = "${BuildConfig.APPLICATION_ID}.perform_thread_stack_dump"
   }
 
 }

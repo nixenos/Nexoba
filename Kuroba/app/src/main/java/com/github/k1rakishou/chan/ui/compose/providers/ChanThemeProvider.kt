@@ -1,8 +1,11 @@
 package com.github.k1rakishou.chan.ui.compose.providers
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -11,11 +14,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.dp
 import com.github.k1rakishou.chan.utils.appDependencies
 import com.github.k1rakishou.core_themes.ChanTheme
 import com.github.k1rakishou.core_themes.ThemeEngine
 
 val LocalChanTheme = staticCompositionLocalOf<ChanTheme> { error("Theme not provided") }
+
+val NexobaShapes = Shapes(
+  extraSmall = RoundedCornerShape(4.dp),
+  small = RoundedCornerShape(8.dp),
+  medium = RoundedCornerShape(12.dp),
+  large = RoundedCornerShape(16.dp),
+  extraLarge = RoundedCornerShape(28.dp)
+)
+
+val NexobaTypography = Typography()
 
 @Composable
 fun ProvideChanTheme(
@@ -37,13 +51,8 @@ fun ProvideChanTheme(
   }
 
   CompositionLocalProvider(LocalChanTheme provides chanTheme) {
-    val originalColors = MaterialTheme.colors
-
-    val updatedColors = remember(key1 = themeEngine.chanTheme) {
-      originalColors.copy(
-        primary = chanTheme.primaryColorCompose,
-        error = chanTheme.errorColorCompose
-      )
+    val colorScheme = remember(key1 = chanTheme) {
+      chanTheme.toMaterial3ColorScheme()
     }
 
     val textSelectionColors = remember(key1 = chanTheme.accentColorCompose) {
@@ -53,7 +62,11 @@ fun ProvideChanTheme(
       )
     }
 
-    MaterialTheme(colors = updatedColors) {
+    MaterialTheme(
+      colorScheme = colorScheme,
+      shapes = NexobaShapes,
+      typography = NexobaTypography
+    ) {
       CompositionLocalProvider(LocalTextSelectionColors provides textSelectionColors) {
         content()
       }
@@ -63,7 +76,17 @@ fun ProvideChanTheme(
 
 @Composable
 fun OverrideChanTheme(chanTheme: ChanTheme, content: @Composable () -> Unit) {
+  val colorScheme = remember(key1 = chanTheme) {
+    chanTheme.toMaterial3ColorScheme()
+  }
+
   CompositionLocalProvider(LocalChanTheme provides chanTheme) {
-    content()
+    MaterialTheme(
+      colorScheme = colorScheme,
+      shapes = NexobaShapes,
+      typography = NexobaTypography
+    ) {
+      content()
+    }
   }
 }

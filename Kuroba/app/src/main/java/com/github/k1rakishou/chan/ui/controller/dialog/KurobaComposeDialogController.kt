@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -99,12 +100,18 @@ class KurobaComposeDialogController(
       NORMAL_WIDTH
     }
 
-    KurobaComposeCard {
+    val chanTheme = LocalChanTheme.current
+
+    KurobaComposeCard(
+      backgroundColor = chanTheme.surfaceContainerHighCompose,
+      shape = RoundedCornerShape(28.dp),
+      elevation = 3.dp
+    ) {
       Column(
         modifier = Modifier
           .widthIn(min = 256.dp, max = maxWidth)
           .wrapContentHeight()
-          .padding(vertical = 12.dp, horizontal = 8.dp)
+          .padding(vertical = 20.dp, horizontal = 20.dp)
           .consumeClicks()
       ) {
         ContentInternal()

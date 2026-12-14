@@ -1,6 +1,6 @@
 package com.github.k1rakishou.chan.ui.compose.components
 
-import androidx.compose.material.Slider
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme

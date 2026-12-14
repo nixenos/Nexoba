@@ -66,7 +66,7 @@ fun KurobaIconPanel(
   val chanTheme = LocalChanTheme.current
   val density = LocalDensity.current
   val windowInsets = LocalWindowInsets.current
-  val backgroundColor = chanTheme.primaryColorCompose
+  val backgroundColor = chanTheme.surfaceContainerCompose
   val navigationViewSize = dimensionResource(id = R.dimen.navigation_view_size)
 
   val orientation = panelState.orientation

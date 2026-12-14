@@ -36,6 +36,14 @@ import com.github.k1rakishou.chan.features.view.media.helper.MediaViewerScroller
 import com.github.k1rakishou.chan.features.webview.HeadlessWebViewTaskExecutor
 import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaSolverHelper
 import com.github.k1rakishou.chan.ui.globalstate.GlobalUiStateHolder
+import com.github.k1rakishou.chan.core.manager.WebViewTaskManager
+import com.github.k1rakishou.chan.core.usecase.LoadChan4CaptchaUseCase
+import com.github.k1rakishou.chan.ui.captcha.CaptchaHolder
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaImageAligner
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaOrchestrator
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaReuseCache
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CloudCaptchaSolver
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4SpamFilterDelayTracker
 import com.github.k1rakishou.chan.ui.helper.AppResources
 import com.github.k1rakishou.chan.ui.helper.AppSettingsUpdateAppRefreshHelper
 import com.github.k1rakishou.chan.ui.helper.FileHelper
@@ -257,6 +265,67 @@ class HelperModule {
   fun provideChan4CaptchaSolverHelper(moshi: Lazy<Moshi>): Chan4CaptchaSolverHelper {
     Logger.deps("Chan4CaptchaSolverHelper")
     return Chan4CaptchaSolverHelper(moshi)
+  }
+
+  @Provides
+  @Singleton
+  fun provideChan4CaptchaImageAligner(): Chan4CaptchaImageAligner {
+    Logger.deps("Chan4CaptchaImageAligner")
+    return Chan4CaptchaImageAligner()
+  }
+
+  @Provides
+  @Singleton
+  fun provideChan4CloudCaptchaSolver(
+    kurobaSettings: KurobaSettings,
+    proxiedOkHttpClient: ProxiedOkHttpClient
+  ): Chan4CloudCaptchaSolver {
+    Logger.deps("Chan4CloudCaptchaSolver")
+    return Chan4CloudCaptchaSolver(
+      kurobaSettings = kurobaSettings,
+      baseOkHttpClient = proxiedOkHttpClient.okHttpClient()
+    )
+  }
+
+  @Provides
+  @Singleton
+  fun provideChan4CaptchaReuseCache(): Chan4CaptchaReuseCache {
+    Logger.deps("Chan4CaptchaReuseCache")
+    return Chan4CaptchaReuseCache()
+  }
+
+  @Provides
+  @Singleton
+  fun provideChan4SpamFilterDelayTracker(): Chan4SpamFilterDelayTracker {
+    Logger.deps("Chan4SpamFilterDelayTracker")
+    return Chan4SpamFilterDelayTracker()
+  }
+
+  @Provides
+  @Singleton
+  fun provideChan4CaptchaOrchestrator(
+    kurobaSettings: KurobaSettings,
+    siteManager: SiteManager,
+    loadChan4CaptchaUseCase: LoadChan4CaptchaUseCase,
+    webViewTaskManager: WebViewTaskManager,
+    imageAligner: Chan4CaptchaImageAligner,
+    cloudCaptchaSolver: Chan4CloudCaptchaSolver,
+    reuseCache: Chan4CaptchaReuseCache,
+    spamFilterDelayTracker: Chan4SpamFilterDelayTracker,
+    captchaHolder: CaptchaHolder
+  ): Chan4CaptchaOrchestrator {
+    Logger.deps("Chan4CaptchaOrchestrator")
+    return Chan4CaptchaOrchestrator(
+      kurobaSettings = kurobaSettings,
+      siteManager = siteManager,
+      loadChan4CaptchaUseCase = loadChan4CaptchaUseCase,
+      webViewTaskManager = webViewTaskManager,
+      imageAligner = imageAligner,
+      cloudCaptchaSolver = cloudCaptchaSolver,
+      reuseCache = reuseCache,
+      spamFilterDelayTracker = spamFilterDelayTracker,
+      captchaHolder = captchaHolder
+    )
   }
 
   @Provides

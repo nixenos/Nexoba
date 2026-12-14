@@ -341,7 +341,18 @@ object AppModuleAndroidUtils {
 
   @JvmStatic
   val isTablet: Boolean
-    get() = res.getBoolean(R.bool.is_tablet)
+    get() = windowLayoutMetricsProvider?.invoke()?.first ?: res.getBoolean(R.bool.is_tablet)
+
+  @JvmStatic
+  val isNarrowScreen: Boolean
+    get() = windowLayoutMetricsProvider?.invoke()?.second ?: false
+
+  @Volatile
+  private var windowLayoutMetricsProvider: (() -> Pair<Boolean, Boolean>)? = null
+
+  fun setWindowLayoutMetricsProvider(provider: () -> Pair<Boolean, Boolean>) {
+    windowLayoutMetricsProvider = provider
+  }
 
   fun getDimen(dimen: Int): Int {
     return res.getDimensionPixelSize(dimen)

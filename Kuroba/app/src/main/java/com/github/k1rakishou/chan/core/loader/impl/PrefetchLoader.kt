@@ -176,11 +176,6 @@ class PrefetchLoader(
       return emptyList()
     }
 
-    // Disable prefetching if highResCells are enabled. They do not work really well together.
-    if (kurobaSettings.application.highResCells.read()) {
-      return emptyList()
-    }
-
     return post.postImages.mapNotNull { postImage ->
       if (!postImage.canBeUsedForPrefetch()) {
         return@mapNotNull null

@@ -31,6 +31,7 @@ import com.github.k1rakishou.chan.features.reply.data.ReplyLayoutState
 import com.github.k1rakishou.chan.features.reply.data.ReplyLayoutVisibility
 import com.github.k1rakishou.chan.features.reply.data.SendReplyState
 import com.github.k1rakishou.chan.ui.captcha.CaptchaHolder
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaOrchestrator
 import com.github.k1rakishou.chan.ui.compose.snackbar.SnackbarScope
 import com.github.k1rakishou.chan.ui.compose.snackbar.manager.SnackbarManagerFactory
 import com.github.k1rakishou.chan.ui.controller.ThreadControllerType
@@ -96,7 +97,8 @@ class ReplyLayoutViewModel(
   private val imagePickHelperLazy: Lazy<ImagePickHelper>,
   private val twoCaptchaSolverLazy: Lazy<TwoCaptchaSolver>,
   private val clearPostingCookiesLazy: Lazy<ClearPostingCookies>,
-  private val snackbarManagerFactoryLazy: Lazy<SnackbarManagerFactory>
+  private val snackbarManagerFactoryLazy: Lazy<SnackbarManagerFactory>,
+  private val chan4CaptchaOrchestratorLazy: Lazy<Chan4CaptchaOrchestrator>
 ) : KurobaViewModel(), ReplyLayoutState.Callbacks {
   private val appConstants: AppConstants
     get() = appConstantsLazy.get()
@@ -713,15 +715,32 @@ class ReplyLayoutViewModel(
     }
 
     if (replyMode == ReplyMode.ReplyModeSolveCaptchaManually && !captchaHolder.hasSolution()) {
-      Logger.debug(TAG) { "enqueueNewReply(${chanDescriptor}) no captcha solution, showing captcha" }
+      val orchestrator = chan4CaptchaOrchestratorLazy.get()
+      if (orchestrator.canAttemptHeadlessSolve(chanDescriptor)) {
+        Logger.debug(TAG) { "enqueueNewReply(${chanDescriptor}) attempting headless 4chan captcha solve" }
+        val headlessResult = orchestrator.tryHeadlessSolve(chanDescriptor)
+        if (headlessResult == Chan4CaptchaOrchestrator.HeadlessAttemptResult.SolvedHeadlessly) {
+          Logger.debug(TAG) { "enqueueNewReply(${chanDescriptor}) headless solve succeeded" }
+        } else {
+          Logger.debug(TAG) { "enqueueNewReply(${chanDescriptor}) headless solve fell back to interactive UI" }
+          threadListLayoutCallbacks?.showCaptcha(
+            chanDescriptor = chanDescriptor,
+            replyMode = replyMode,
+            autoReply = true
+          )
+          return false
+        }
+      } else {
+        Logger.debug(TAG) { "enqueueNewReply(${chanDescriptor}) no captcha solution, showing captcha" }
 
-      threadListLayoutCallbacks?.showCaptcha(
-        chanDescriptor = chanDescriptor,
-        replyMode = replyMode,
-        autoReply = true
-      )
+        threadListLayoutCallbacks?.showCaptcha(
+          chanDescriptor = chanDescriptor,
+          replyMode = replyMode,
+          autoReply = true
+        )
 
-      return false
+        return false
+      }
     }
 
     PostingService.enqueueReplyChanDescriptor(
@@ -898,7 +917,8 @@ class ReplyLayoutViewModel(
     private val imagePickHelperLazy: Lazy<ImagePickHelper>,
     private val twoCaptchaSolverLazy: Lazy<TwoCaptchaSolver>,
     private val clearPostingCookiesLazy: Lazy<ClearPostingCookies>,
-    private val snackbarManagerFactoryLazy: Lazy<SnackbarManagerFactory>
+    private val snackbarManagerFactoryLazy: Lazy<SnackbarManagerFactory>,
+    private val chan4CaptchaOrchestratorLazy: Lazy<Chan4CaptchaOrchestrator>
   ) : ViewModelAssistedFactory<ReplyLayoutViewModel> {
     override fun create(handle: SavedStateHandle): ReplyLayoutViewModel {
       return ReplyLayoutViewModel(
@@ -921,7 +941,8 @@ class ReplyLayoutViewModel(
         imagePickHelperLazy = imagePickHelperLazy,
         twoCaptchaSolverLazy = twoCaptchaSolverLazy,
         clearPostingCookiesLazy = clearPostingCookiesLazy,
-        snackbarManagerFactoryLazy = snackbarManagerFactoryLazy
+        snackbarManagerFactoryLazy = snackbarManagerFactoryLazy,
+        chan4CaptchaOrchestratorLazy = chan4CaptchaOrchestratorLazy
       )
     }
   }

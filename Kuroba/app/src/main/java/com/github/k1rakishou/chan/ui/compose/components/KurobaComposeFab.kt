@@ -4,7 +4,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.FloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,9 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme
 import com.github.k1rakishou.chan.ui.compose.providers.LocalContentPaddings
 import com.github.k1rakishou.chan.ui.controller.base.ControllerKey
-import com.github.k1rakishou.core_themes.ThemeEngine
 
-val KurobaComposeFabSize = 52.dp
+val KurobaComposeFabSize = 56.dp
 val KurobaComposeFabMargins = 16.dp
 
 @Composable
@@ -42,10 +43,15 @@ fun BoxScope.KurobaComposeFab(
           }
       ),
     onClick = onClick,
-    backgroundColor = chanTheme.accentColorCompose,
-    contentColor = ThemeEngine.resolveTextColor(chanTheme.accentColorCompose),
+    shape = RoundedCornerShape(16.dp),
+    containerColor = chanTheme.primaryContainerCompose,
+    contentColor = chanTheme.onPrimaryContainerCompose,
+    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp),
     content = {
-      KurobaComposeIcon(drawableId = drawableId)
+      KurobaComposeIcon(
+        drawableId = drawableId,
+        iconTint = IconTint.TintWithColor(chanTheme.onPrimaryContainerCompose)
+      )
     }
   )
 }

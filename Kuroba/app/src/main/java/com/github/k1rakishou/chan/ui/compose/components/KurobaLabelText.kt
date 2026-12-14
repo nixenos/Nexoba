@@ -6,7 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,9 +38,9 @@ fun KurobaLabelText(
     exit = fadeOut()
   ) {
     val alpha = if (enabled) {
-      ContentAlpha.high
+      KurobaContentAlpha.high
     } else {
-      ContentAlpha.disabled
+      KurobaContentAlpha.disabled
     }
 
     val hintColor = remember(alpha, isFocused) {
@@ -81,9 +81,9 @@ fun KurobaLabelText(
     exit = fadeOut()
   ) {
     val textAlpha = if (enabled) {
-      ContentAlpha.high
+      KurobaContentAlpha.high
     } else {
-      ContentAlpha.disabled
+      KurobaContentAlpha.disabled
     }
 
     KurobaComposeText(

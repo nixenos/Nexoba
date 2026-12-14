@@ -339,7 +339,10 @@ class ActivityModule {
       mpvNativeLibrariesUseCase = mpvNativeLibrariesUseCase,
       installMpvNativeLibrariesFromLocalDirectoryUseCase = installMpvNativeLibrariesFromLocalDirectoryUseCase,
     )
-    builders[SettingsScreenKey.CaptchaSolvers] = CaptchaSolversSettingsScreenBuilder()
+    builders[SettingsScreenKey.CaptchaSolvers] = CaptchaSolversSettingsScreenBuilder(
+      kurobaSettings = kurobaSettings,
+      appResources = appResources
+    )
     builders[SettingsScreenKey.Experimental] = ExperimentalSettingsScreenBuilder(
       kurobaSettings = kurobaSettings,
       appResources = appResources,

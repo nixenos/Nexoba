@@ -1,5 +1,6 @@
 package com.github.k1rakishou.chan.core.usecase
 
+import com.github.k1rakishou.chan.BuildConfig
 import com.github.k1rakishou.chan.core.base.okhttp.ProxiedOkHttpClient
 import com.github.k1rakishou.chan.core.site.loader.ClientException
 import com.github.k1rakishou.common.ModularResult
@@ -41,7 +42,6 @@ class LoadChangelogUseCase(
 
   companion object {
     @Suppress("MaxLineLength")
-    private const val BASE_CHANGELOGS_URL =
-      "https://raw.githubusercontent.com/K1rakishou/Kuroba-Experimental/develop/fastlane/metadata/android/en-US/changelogs"
+    private const val BASE_CHANGELOGS_URL = BuildConfig.CHANGELOGS_RAW_URL
   }
 }

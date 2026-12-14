@@ -8,7 +8,11 @@ import android.net.Uri
 import android.view.View
 import androidx.viewpager.widget.ViewPager
 import com.github.k1rakishou.chan.R
+import com.github.k1rakishou.chan.core.cache.AttachmentCacheRegistry
 import com.github.k1rakishou.chan.core.cache.CacheFileType
+import com.github.k1rakishou.chan.core.cache.downloader.ChunkedMediaDownloader
+import com.github.k1rakishou.chan.core.cache.downloader.DownloadRequestExtraInfo
+import com.github.k1rakishou.chan.core.cache.downloader.FileCacheListener
 import com.github.k1rakishou.chan.core.di.component.activity.ActivityComponent
 import com.github.k1rakishou.chan.core.image.loader.KurobaImageLoader
 import com.github.k1rakishou.chan.core.image.loader.KurobaImageSize
@@ -120,6 +124,10 @@ class MediaViewerController(
   lateinit var mediaViewerGoToPostHelperLazy: Lazy<MediaViewerGoToPostHelper>
   @Inject
   lateinit var mediaViewerOpenThreadHelperLazy: Lazy<MediaViewerOpenThreadHelper>
+  @Inject
+  lateinit var chunkedMediaDownloaderLazy: Lazy<ChunkedMediaDownloader>
+  @Inject
+  lateinit var attachmentCacheRegistryLazy: Lazy<AttachmentCacheRegistry>
 
   private var chanDescriptor: ChanDescriptor? = null
   private var autoSwipeJob: Job? = null
@@ -418,6 +426,64 @@ class MediaViewerController(
     mediaViewerAdapter?.let { adapter ->
       adapter.doBind(position)
       viewModel.updateLastViewedIndex(position)
+      preloadAdjacentMedia(position)
+    }
+  }
+
+  private fun preloadAdjacentMedia(position: Int) {
+    val state = viewModel.mediaViewerState.value ?: return
+    val descriptor = state.descriptor ?: return
+    if (archivesManager.isSiteArchive(descriptor.siteDescriptor())) {
+      return
+    }
+
+    val mediaList = state.loadedMedia
+    val indices = listOf(position + 1, position - 1).filter { it in mediaList.indices }
+    if (indices.isEmpty()) {
+      return
+    }
+
+    controllerScope.launch(Dispatchers.IO) {
+      val maxBytes = kurobaSettings.application.prefetchMaxFileSizeMb.read().toLong() * 1024L * 1024L
+      val registry = attachmentCacheRegistryLazy.get()
+      val downloader = chunkedMediaDownloaderLazy.get()
+
+      for (idx in indices) {
+        val media = mediaList.getOrNull(idx) ?: continue
+        val remote = media.mediaLocation as? MediaLocation.Remote ?: continue
+
+        val isVideo = media is ViewableMedia.Video
+        val networkMode = if (isVideo) {
+          kurobaSettings.application.videoAutoLoadNetwork.read()
+        } else {
+          kurobaSettings.application.imageAutoLoadNetwork.read()
+        }
+        if (!AppModuleAndroidUtils.shouldLoadForNetworkType(networkMode)) {
+          continue
+        }
+
+        val mediaSize = media.viewableMediaMeta.mediaSize ?: 0L
+        if (mediaSize > maxBytes) {
+          continue
+        }
+
+        val threadDesc = media.viewableMediaMeta.ownerPostDescriptor?.threadDescriptor()
+        if (registry.optimisticallyFindFileByUrl(remote.url, threadDesc) != null) {
+          continue
+        }
+
+        val cancelable = downloader.enqueueDownloadFileRequest(
+          mediaUrl = remote.url,
+          cacheFileType = CacheFileType.PostMediaFull,
+          extraInfo = DownloadRequestExtraInfo(isPrefetchDownload = true)
+        ) ?: continue
+
+        cancelable.addCallback(object : FileCacheListener() {
+          override fun onSuccess(file: java.io.File) {
+            registry.notifyCached(remote.url, file)
+          }
+        })
+      }
     }
   }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.util.AttributeSet
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
+import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils.dp
 import com.github.k1rakishou.core_themes.IColorizableWidget
 import com.github.k1rakishou.core_themes.ThemeEngine
 import com.google.android.material.card.MaterialCardView
@@ -36,7 +37,10 @@ open class ColorizableCardView @JvmOverloads constructor(
       return
     }
 
-    backgroundTintList = ColorStateList.valueOf(themeEngine.chanTheme.backColor)
+    val theme = themeEngine.chanTheme
+    setCardBackgroundColor(ColorStateList.valueOf(theme.surfaceContainerColor))
+    strokeWidth = dp(1f)
+    strokeColor = theme.outlineVariantColor
   }
 
 }

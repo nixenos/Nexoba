@@ -3,7 +3,8 @@ package com.github.k1rakishou.chan.ui.compose.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Card
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,17 +21,21 @@ import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme
 fun KurobaComposeCard(
   modifier: Modifier = Modifier,
   backgroundColor: Color? = null,
-  shape: Shape = remember { RoundedCornerShape(2.dp) },
+  shape: Shape = remember { RoundedCornerShape(12.dp) },
   elevation: Dp = 1.dp,
   content: @Composable () -> Unit
 ) {
   val chanTheme = LocalChanTheme.current
+  val containerColor = backgroundColor ?: chanTheme.surfaceContainerCompose
 
   Card(
     modifier = modifier,
     shape = shape,
-    backgroundColor = backgroundColor ?: chanTheme.backColorCompose,
-    elevation = elevation
+    colors = CardDefaults.cardColors(
+      containerColor = containerColor,
+      contentColor = chanTheme.textColorPrimaryCompose
+    ),
+    elevation = CardDefaults.cardElevation(defaultElevation = elevation)
   ) {
     Box {
       content()
@@ -53,10 +58,11 @@ fun KurobaComposeDraggableElementContainer(
       draggingBackgroundColor
     } else {
       backgroundColor
-    }
+    },
+    label = "DraggableElementBackgroundColor"
   )
 
-  val cornerRadius = with(density) { remember { CornerRadius(4.dp.toPx(), 4.dp.toPx()) } }
+  val cornerRadius = with(density) { remember { CornerRadius(12.dp.toPx(), 12.dp.toPx()) } }
 
   Box(
     modifier = modifier

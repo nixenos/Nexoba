@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +57,7 @@ internal fun ReplyTextField(
   val replyFieldHintText by replyLayoutState.replyFieldHintText
   val syntheticAttachables = replyLayoutState.syntheticAttachables
 
-  val disabledAlpha = ContentAlpha.disabled
+  val disabledAlpha = KurobaContentAlpha.disabled
 
   val replyInputOutputTransformation = remember(key1 = chanTheme, key2 = replyLayoutEnabled, key3 = disabledAlpha) {
     return@remember OutputTransformation {

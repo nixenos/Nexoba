@@ -93,6 +93,11 @@ class KurobaAppUpdateManager(
     coroutineScope.launch {
       Logger.d(TAG, "autoUpdateCheck()")
 
+      if (!BuildConfig.AUTO_UPDATE_ENABLED) {
+        Logger.d(TAG, "autoUpdateCheck() Updater is disabled by build configuration!")
+        return@launch
+      }
+
       if (AppModuleAndroidUtils.isDevBuild) {
         Logger.d(TAG, "autoUpdateCheck() Updater is disabled for dev builds!")
         return@launch
@@ -132,6 +137,12 @@ class KurobaAppUpdateManager(
   fun manualUpdateCheck() {
     coroutineScope.launch {
       Logger.d(TAG, "manualUpdateCheck()")
+
+      if (!BuildConfig.AUTO_UPDATE_ENABLED) {
+        Logger.d(TAG, "manualUpdateCheck() Updater is disabled by build configuration!")
+        AppModuleAndroidUtils.showToast(context, "Self-updater is disabled in this Nexoba build.")
+        return@launch
+      }
 
       if (AppModuleAndroidUtils.isDevBuild) {
         Logger.d(TAG, "Updater is disabled for dev builds!")
@@ -390,7 +401,7 @@ class KurobaAppUpdateManager(
 
   private fun failedUpdate(manual: Boolean, error: Throwable) {
     Logger.e(TAG, "failedUpdate() manual=$manual, error: ${error.errorMessageOrClassName()}")
-    val manualUpdateUrl = "https://github.com/K1rakishou/Kuroba-Experimental/releases/latest"
+    val manualUpdateUrl = "${BuildConfig.REPO_URL}/releases/latest"
 
     if (manual) {
       dialogFactory.showDialog(
@@ -497,7 +508,7 @@ class KurobaAppUpdateManager(
           setDataAndType(apkUri, "application/vnd.android.package-archive")
         }
       } else {
-        val externalFileName = "KurobaEx-${responseRelease.versionCode}.apk"
+        val externalFileName = "Nexoba-${responseRelease.versionCode}.apk"
 
         val externalApkFile = File(
           Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),

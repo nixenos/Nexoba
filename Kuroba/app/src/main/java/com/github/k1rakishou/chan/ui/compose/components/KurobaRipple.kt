@@ -1,7 +1,7 @@
 package com.github.k1rakishou.chan.ui.compose.components
 
 import androidx.compose.foundation.IndicationNodeFactory
-import androidx.compose.material.ripple
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember

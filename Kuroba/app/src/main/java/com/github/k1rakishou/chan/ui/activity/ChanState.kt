@@ -23,5 +23,5 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class ChanState(
   val board: DescriptorParcelable,
-  val thread: DescriptorParcelable
+  val thread: DescriptorParcelable? = null
 ) : Parcelable

@@ -143,7 +143,7 @@ class MainSettingsScreenBuilder(
       addSetting(
         SettingUiElement.Link(
           composeKey = "CaptchaSolvers",
-          enabled = false,
+          enabled = true,
           title = { appResources.string(R.string.settings_captcha_solvers) },
           description = { appResources.string(R.string.settings_captcha_solvers_description) },
           callback = { rawSettingKey -> settingActions.openScreen(SettingsScreenKey.CaptchaSolvers, rawSettingKey) }
@@ -227,7 +227,7 @@ class MainSettingsScreenBuilder(
           composeKey = "FindAppOnGithub",
           title = { appResources.string(R.string.settings_find_app_on_github, AndroidUtils.applicationLabel) },
           description = { appResources.string(R.string.settings_find_app_on_github_bottom) },
-          callback = { settingActions.openUrl("https://github.com/K1rakishou/Kuroba-Experimental") }
+          callback = { settingActions.openUrl(BuildConfig.REPO_URL) }
         )
       )
 

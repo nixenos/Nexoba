@@ -22,12 +22,14 @@ import com.github.k1rakishou.core_themes.themes.Shironeko
 import com.github.k1rakishou.fsaf.file.ExternalFile
 import com.github.k1rakishou.v2.KurobaSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -57,6 +59,10 @@ open class ThemeEngine(
 
   private var isHalloweenToday = false
   private var autoThemeSwitcherJob: Job? = null
+  private var appContext: Context? = null
+  private var lastSystemPaletteFingerprint: Int? = null
+  private var materialYouDarkTheme: ChanTheme? = null
+  private var materialYouLightTheme: ChanTheme? = null
 
   var density: Float = 2f
     private set
@@ -67,6 +73,7 @@ open class ThemeEngine(
     private set
 
   suspend fun initialize(context: Context, isHalloweenToday: Boolean) {
+    this.appContext = context.applicationContext
     this.isHalloweenToday = isHalloweenToday
     this.density = context.resources.displayMetrics.density
 
@@ -75,6 +82,19 @@ open class ThemeEngine(
 
     actualDarkTheme = themeParser.readThemeFromDisk(defaultDarkTheme)
     actualLightTheme = themeParser.readThemeFromDisk(defaultLightTheme)
+
+    rebuildMaterialYouThemesIfEnabled(context)
+
+    appScope.launch(Dispatchers.Main.immediate) {
+      kurobaSettings.application.useMaterialYou.listen().drop(1).collect {
+        reloadMaterialYouTheme(context.applicationContext)
+      }
+    }
+    appScope.launch(Dispatchers.Main.immediate) {
+      kurobaSettings.application.materialYouPureBlack.listen().drop(1).collect {
+        reloadMaterialYouTheme(context.applicationContext)
+      }
+    }
 
     val nightModeFlag = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     if (
@@ -99,14 +119,72 @@ open class ThemeEngine(
         kurobaSettings.application.isCurrentThemeDark.write(true)
         darkTheme()
       }
-      else -> defaultDarkTheme
+      else -> darkTheme()
     }
+  }
+
+  private fun rebuildMaterialYouThemesIfEnabled(context: Context) {
+    val useMaterialYou = kurobaSettings.application.useMaterialYou.readBlocking()
+    if (!useMaterialYou) {
+      materialYouDarkTheme = null
+      materialYouLightTheme = null
+      return
+    }
+
+    val pureBlack = kurobaSettings.application.materialYouPureBlack.readBlocking()
+    materialYouDarkTheme = MaterialYouThemeBuilder.buildDynamicTheme(
+      context = context,
+      isDark = true,
+      pureBlackAmoled = pureBlack
+    )
+    materialYouLightTheme = MaterialYouThemeBuilder.buildDynamicTheme(
+      context = context,
+      isDark = false,
+      pureBlackAmoled = false
+    )
+    lastSystemPaletteFingerprint = MaterialYouThemeBuilder.computeSystemPaletteFingerprint(context)
+  }
+
+  fun refreshDynamicThemeIfChanged(context: Context): Boolean {
+    if (!kurobaSettings.application.useMaterialYou.readBlocking()) {
+      return false
+    }
+
+    val newFingerprint = MaterialYouThemeBuilder.computeSystemPaletteFingerprint(context)
+    if (lastSystemPaletteFingerprint == newFingerprint && materialYouDarkTheme != null && materialYouLightTheme != null) {
+      return false
+    }
+
+    reloadMaterialYouTheme(context)
+    return true
+  }
+
+  fun reloadMaterialYouTheme(context: Context) {
+    this.appContext = context.applicationContext
+    rebuildMaterialYouThemesIfEnabled(context)
+
+    val isDark = if (::chanTheme.isInitialized) {
+      chanTheme.isDarkTheme
+    } else {
+      kurobaSettings.application.isCurrentThemeDark.readBlocking()
+    }
+
+    chanTheme = getThemeInternal(isDark)
+    refreshViews()
   }
 
   fun lightTheme(): ChanTheme {
     val overrideTheme = tryOverrideTheme()
     if (overrideTheme != null) {
       return overrideTheme
+    }
+
+    if (kurobaSettings.application.useMaterialYou.readBlocking()) {
+      materialYouLightTheme?.let { return it }
+      appContext?.let { ctx ->
+        rebuildMaterialYouThemesIfEnabled(ctx)
+        materialYouLightTheme?.let { return it }
+      }
     }
 
     return actualLightTheme ?: defaultLightTheme
@@ -116,6 +194,14 @@ open class ThemeEngine(
     val overrideTheme = tryOverrideTheme()
     if (overrideTheme != null) {
       return overrideTheme
+    }
+
+    if (kurobaSettings.application.useMaterialYou.readBlocking()) {
+      materialYouDarkTheme?.let { return it }
+      appContext?.let { ctx ->
+        rebuildMaterialYouThemesIfEnabled(ctx)
+        materialYouDarkTheme?.let { return it }
+      }
     }
 
     return actualDarkTheme ?: defaultDarkTheme

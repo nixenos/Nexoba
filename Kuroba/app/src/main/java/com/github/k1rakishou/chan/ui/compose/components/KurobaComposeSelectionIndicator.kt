@@ -3,7 +3,7 @@ package com.github.k1rakishou.chan.ui.compose.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +42,7 @@ fun KurobaComposeSelectionIndicator(
   }
 
   var selected by remember(key1 = currentlySelected) { mutableStateOf(currentlySelected) }
-  val alpha = if (enabled) ContentAlpha.high else ContentAlpha.disabled
+  val alpha = if (enabled) KurobaContentAlpha.high else KurobaContentAlpha.disabled
 
   Canvas(
     modifier = Modifier

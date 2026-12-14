@@ -3,11 +3,11 @@ import helpers
 import github
 
 ApkNames = [
-    "KurobaEx-beta-arm64-v8a.apk",
-    "KurobaEx-beta-x86_64.apk",
-    "KurobaEx-beta-armeabi-v7a.apk",
-    "KurobaEx-beta-x86.apk",
-    "KurobaEx-beta.apk"
+    "Nexoba-beta-arm64-v8a.apk",
+    "Nexoba-beta-x86_64.apk",
+    "Nexoba-beta-armeabi-v7a.apk",
+    "Nexoba-beta-x86.apk",
+    "Nexoba-beta.apk"
 ]
 
 def publish_beta(token, workspace_dir, version_code: helpers.VersionCode):
@@ -24,7 +24,7 @@ def publish_beta(token, workspace_dir, version_code: helpers.VersionCode):
     print(f'tag_name: {tag_name}')
     print(f'commits:\n{commits}')
 
-    release_name = f'KurobaEx-beta release {tag_name}'
+    release_name = f'Nexoba-beta release {tag_name}'
     body = commits
     assets_path = workspace_dir + helpers.BetaApkRelativePath
     

@@ -5,7 +5,9 @@ import com.github.k1rakishou.chan.core.manager.SiteManager
 import com.github.k1rakishou.chan.core.site.loader.ClientException
 import com.github.k1rakishou.chan.core.site.sites.chan4.Chan4
 import com.github.k1rakishou.chan.core.site.sites.chan4.Chan4SiteSettings
+import com.github.k1rakishou.chan.features.webview.task.Chan4HCaptchaWebViewTask
 import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CaptchaLayoutViewModel
+import java.net.URLEncoder
 import com.github.k1rakishou.common.BadStatusResponseException
 import com.github.k1rakishou.common.EmptyBodyResponseException
 import com.github.k1rakishou.common.ModularResult
@@ -35,13 +37,15 @@ class LoadChan4CaptchaUseCase(
   suspend fun await(
     chanDescriptor: ChanDescriptor,
     ticket: String?,
-    mcl: String
+    mcl: String,
+    hCaptchaToken: String? = null
   ): ModularResult<CaptchaResult> {
     return ModularResult.Try {
       val captchaResult = loadCaptcha(
         chanDescriptor = chanDescriptor,
         ticket = ticket,
-        mcl = mcl
+        mcl = mcl,
+        hCaptchaToken = hCaptchaToken
       )
 
       updateCaptchaTicket(
@@ -56,10 +60,11 @@ class LoadChan4CaptchaUseCase(
   private suspend fun loadCaptcha(
     chanDescriptor: ChanDescriptor,
     ticket: String?,
-    mcl: String
+    mcl: String,
+    hCaptchaToken: String?
   ): CaptchaResult {
     val boardCode = chanDescriptor.boardDescriptor().boardCode
-    val urlRaw = formatCaptchaUrl(chanDescriptor, boardCode, ticket)
+    val urlRaw = formatCaptchaUrl(chanDescriptor, boardCode, ticket, hCaptchaToken)
 
     Logger.d(TAG, "loadCaptcha(${chanDescriptor}, ${mcl.asFormattedToken()}) requesting $urlRaw")
 
@@ -125,6 +130,12 @@ class LoadChan4CaptchaUseCase(
       val captchaInfoRaw = withContext(Dispatchers.IO) { captchaInfoRawAdapter.fromJson(captchaInfoRawString) }
       if (captchaInfoRaw == null) {
         throw ParsingException("Failed to parse 4chan captcha json, captchaInfoRawString: ${captchaInfoRawString}")
+      }
+
+      if (captchaInfoRaw.mpcd == true) {
+        val siteKey = extractHCaptchaSiteKey(captchaResponseHtml)
+          ?: Chan4HCaptchaWebViewTask.DEFAULT_CHAN4_HCAPTCHA_SITE_KEY
+        throw HCaptchaBlockDetected(siteKey = siteKey)
       }
 
       return CaptchaResult(
@@ -209,7 +220,8 @@ class LoadChan4CaptchaUseCase(
   private fun formatCaptchaUrl(
     chanDescriptor: ChanDescriptor,
     boardCode: String,
-    ticket: String?
+    ticket: String?,
+    hCaptchaToken: String?
   ): String {
     return buildString {
       when (chanDescriptor) {
@@ -235,7 +247,17 @@ class LoadChan4CaptchaUseCase(
           }
         }
       }
+
+      if (hCaptchaToken.isNotNullNorEmpty()) {
+        val encoded = URLEncoder.encode(hCaptchaToken, Charsets.UTF_8.name())
+        append("&ticket_resp=$encoded")
+      }
     }
+  }
+
+  private fun extractHCaptchaSiteKey(html: String): String? {
+    val match = HCAPTCHA_SITEKEY_REGEX.find(html)
+    return match?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
   }
 
   private fun extractCaptchaInfoRawJson(captchaResponseHtml: String): String {
@@ -290,11 +312,22 @@ class LoadChan4CaptchaUseCase(
     val challenge: String?,
     @field:Json(name = "tasks")
     val tasks: List<CaptchaTaskRaw>?,
+    @field:Json(name = "img")
+    val img: String? = null,
+    @field:Json(name = "bg")
+    val bg: String? = null,
+    @field:Json(name = "bg_width")
+    val bgWidth: Int? = null,
+    @field:Json(name = "mpcd")
+    val mpcd: Boolean? = null,
     @field:Json(name = "ttl")
     val ttl: Int?,
     @field:Json(name = "ticket")
     val ticket: Any?
   ) {
+    fun isLegacyTextCaptcha(): Boolean {
+      return tasks.isNullOrEmpty() && !img.isNullOrBlank()
+    }
     val cooldown: Int?
       get() {
         if (pcd != null && pcd > 0) {
@@ -349,8 +382,13 @@ class LoadChan4CaptchaUseCase(
 
   class AntibotCheckLoopDetected : ClientException("Captcha got rejected even after passing SpurUsAntiBotCheck (wtf?!)")
 
+  class HCaptchaBlockDetected(
+    val siteKey: String
+  ) : ClientException("4chan requested hCaptcha verification (mpcd) before issuing a captcha challenge.")
+
   companion object {
     private const val TAG = "LoadChan4CaptchaUseCase"
+    private val HCAPTCHA_SITEKEY_REGEX = Regex("""sitekey\s*:\s*["']([a-zA-Z0-9-]+)["']""")
   }
 
 }

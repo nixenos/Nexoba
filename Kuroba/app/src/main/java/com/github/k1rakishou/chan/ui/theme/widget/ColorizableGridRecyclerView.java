@@ -142,7 +142,7 @@ public class ColorizableGridRecyclerView extends ColorizableRecyclerView {
         int oldRealSpanWidth = realSpanWidth;
         realSpanWidth = getMeasuredWidth() / spanCount;
 
-        if (realSpanWidth != oldRealSpanWidth) {
+        if (realSpanWidth != oldRealSpanWidth && getAdapter() != null) {
             getAdapter().notifyDataSetChanged();
         }
     }

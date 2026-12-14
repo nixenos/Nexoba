@@ -53,6 +53,23 @@ class AppearanceSettingsScreenBuilder(
           }
         )
       )
+
+      addSetting(
+        SettingUiElement.Bool(
+          title = { appResources.string(R.string.settings_use_material_you) },
+          description = { appResources.string(R.string.settings_use_material_you_description) },
+          setting = kurobaSettings.application.useMaterialYou
+        )
+      )
+
+      addSetting(
+        SettingUiElement.Bool(
+          title = { appResources.string(R.string.settings_material_you_pure_black) },
+          description = { appResources.string(R.string.settings_material_you_pure_black_description) },
+          setting = kurobaSettings.application.materialYouPureBlack,
+          dependencies = listOf(kurobaSettings.application.useMaterialYou)
+        )
+      )
     }
   }
 

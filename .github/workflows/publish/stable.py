@@ -2,11 +2,11 @@ import github
 import helpers
 
 ApkNames = [
-    "KurobaEx-arm64-v8a.apk",
-    "KurobaEx-x86_64.apk",
-    "KurobaEx-armeabi-v7a.apk",
-    "KurobaEx-x86.apk",
-    "KurobaEx.apk"
+    "Nexoba-arm64-v8a.apk",
+    "Nexoba-x86_64.apk",
+    "Nexoba-armeabi-v7a.apk",
+    "Nexoba-x86.apk",
+    "Nexoba.apk"
 ]
 def publish_stable(token, workspace_dir, version_code: helpers.VersionCode):
     print(f"Publishing stable release")
@@ -18,7 +18,7 @@ def publish_stable(token, workspace_dir, version_code: helpers.VersionCode):
     print(f'tag_name: {tag_name}')
     print(f'commits:\n{commits}')
 
-    release_name = f'KurobaEx release {tag_name}'
+    release_name = f'Nexoba release {tag_name}'
     body = commits
     asset_path = workspace_dir + helpers.StableApkRelativePath
     

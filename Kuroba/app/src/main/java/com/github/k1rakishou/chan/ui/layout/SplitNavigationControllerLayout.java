@@ -20,11 +20,15 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static com.github.k1rakishou.chan.utils.AppModuleAndroidUtils.dp;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
+import androidx.window.layout.FoldingFeature;
+
+import com.github.k1rakishou.chan.core.manager.WindowLayoutMetricsManager;
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils;
 import com.github.k1rakishou.core_themes.ThemeEngine;
 
@@ -34,10 +38,13 @@ public class SplitNavigationControllerLayout extends LinearLayout implements The
 
     @Inject
     ThemeEngine themeEngine;
+    @Inject
+    WindowLayoutMetricsManager windowLayoutMetricsManager;
 
-    private final int dividerWidth;
+    private final int baseDividerWidth;
     private final int minimumLeftWidth;
     private final double ratio;
+    private final int[] locationInWindow = new int[2];
 
     private ViewGroup leftView;
     private ViewGroup rightView;
@@ -59,7 +66,7 @@ public class SplitNavigationControllerLayout extends LinearLayout implements The
 
         setOrientation(LinearLayout.HORIZONTAL);
 
-        dividerWidth = dp(1);
+        baseDividerWidth = dp(1);
         minimumLeftWidth = dp(300);
         ratio = 0.35;
     }
@@ -79,7 +86,7 @@ public class SplitNavigationControllerLayout extends LinearLayout implements The
     @Override
     public void onThemeChanged() {
         if (divider != null) {
-            divider.setBackgroundColor(themeEngine.getChanTheme().getDividerColor());
+            divider.setBackgroundColor(themeEngine.getChanTheme().getOutlineVariantColor());
         }
     }
 
@@ -97,7 +104,7 @@ public class SplitNavigationControllerLayout extends LinearLayout implements The
 
     public void build() {
         addView(leftView, new LinearLayout.LayoutParams(0, MATCH_PARENT));
-        addView(divider, new LinearLayout.LayoutParams(dividerWidth, MATCH_PARENT));
+        addView(divider, new LinearLayout.LayoutParams(baseDividerWidth, MATCH_PARENT));
         addView(rightView, new LinearLayout.LayoutParams(0, MATCH_PARENT));
 
         onThemeChanged();
@@ -106,10 +113,36 @@ public class SplitNavigationControllerLayout extends LinearLayout implements The
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
-        int minWidth = Math.min(minimumLeftWidth, widthSize / 2);
-        int leftWidth = Math.max(minWidth, (int) (widthSize * ratio));
-        int rightWidth = widthSize - dividerWidth - leftWidth;
+        int effectiveDividerWidth = baseDividerWidth;
+        int leftWidth = -1;
+
+        FoldingFeature foldingFeature = windowLayoutMetricsManager != null
+                ? windowLayoutMetricsManager.foldingFeatureNow()
+                : null;
+
+        if (foldingFeature != null
+                && foldingFeature.getOrientation() == FoldingFeature.Orientation.VERTICAL
+                && foldingFeature.isSeparating()) {
+            Rect hingeBounds = foldingFeature.getBounds();
+            getLocationInWindow(locationInWindow);
+            int localHingeLeft = hingeBounds.left - locationInWindow[0];
+            int hingeWidth = Math.max(baseDividerWidth, hingeBounds.width());
+            int minPane = Math.min(dp(240), widthSize / 3);
+
+            if (localHingeLeft >= minPane && (widthSize - localHingeLeft - hingeWidth) >= minPane) {
+                leftWidth = localHingeLeft;
+                effectiveDividerWidth = hingeWidth;
+            }
+        }
+
+        if (leftWidth < 0) {
+            int minWidth = Math.min(minimumLeftWidth, widthSize / 2);
+            leftWidth = Math.max(minWidth, (int) (widthSize * ratio));
+        }
+
+        int rightWidth = Math.max(0, widthSize - effectiveDividerWidth - leftWidth);
         leftView.getLayoutParams().width = leftWidth;
+        divider.getLayoutParams().width = effectiveDividerWidth;
         rightView.getLayoutParams().width = rightWidth;
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);

@@ -71,3 +71,16 @@ enum class ConcurrentFileDownloadingChunks(val chunksCount: Int) {
   Two(2),
   Four(4)
 }
+
+enum class ImagePeekingMode {
+  Disabled,
+  Standard,
+  Unsafe,
+  UltraUnsafe
+}
+
+enum class CloudCaptchaSolverConsent {
+  Unset,
+  Enabled,
+  Disabled
+}

@@ -432,6 +432,21 @@ class MainController(
     setCurrentChildController(childController)
   }
 
+  fun replaceRootChildController(childController: Controller) {
+    if (drawerLayout.isDrawerOpen(drawer)) {
+      drawerLayout.closeDrawer(drawer)
+    }
+
+    val existingChildren = childControllers.toList()
+    for (existing in existingChildren) {
+      existing.onHide()
+      removeChildController(existing)
+    }
+    container.removeAllViews()
+
+    setCurrentChildController(childController)
+  }
+
   private fun setCurrentChildController(childController: Controller) {
     addChildController(childController)
     childController.attachToParentView(container)

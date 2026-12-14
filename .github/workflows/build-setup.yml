@@ -61,7 +61,7 @@ jobs:
       - name: Decode Keystore File
         if: steps.check.outputs.has-permission
         run: |
-          echo ${{ secrets.KEYSTORE }} | base64 -d > ${{ github.workspace }}/kurobaex.jks
+          echo ${{ secrets.KEYSTORE }} | base64 -d > ${{ github.workspace }}/nexoba.jks
 
       - name: Publish APK
         if: steps.check.outputs.has-permission
@@ -75,7 +75,7 @@ jobs:
             echo "Publishing beta release"
             ./gradlew assembleRelease \
               -PbuildType=1 \
-              -Pandroid.injected.signing.store.file=${{ github.workspace }}/kurobaex.jks \
+              -Pandroid.injected.signing.store.file=${{ github.workspace }}/nexoba.jks \
               -Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }} \
               -Pandroid.injected.signing.key.alias=${{ secrets.KEY_ALIAS }} \
               -Pandroid.injected.signing.key.password=${{ secrets.KEY_PASSWORD }} \
@@ -85,7 +85,7 @@ jobs:
             echo "Publishing stable release"
             ./gradlew assembleRelease \
               -PbuildType=0 \
-              -Pandroid.injected.signing.store.file=${{ github.workspace }}/kurobaex.jks \
+              -Pandroid.injected.signing.store.file=${{ github.workspace }}/nexoba.jks \
               -Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }} \
               -Pandroid.injected.signing.key.alias=${{ secrets.KEY_ALIAS }} \
               -Pandroid.injected.signing.key.password=${{ secrets.KEY_PASSWORD }} \

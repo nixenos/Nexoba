@@ -36,9 +36,10 @@ import com.github.k1rakishou.chan.ui.compose.components.KurobaSearchInput
 import com.github.k1rakishou.chan.ui.compose.ktu
 import com.github.k1rakishou.chan.ui.compose.lazylist.LazyVerticalGridWithFastScroller
 import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme
+import com.github.k1rakishou.chan.ui.compose.providers.LocalWindowSizeClass
+import com.github.k1rakishou.chan.ui.compose.window.WindowWidthSizeClass
 import com.github.k1rakishou.chan.ui.compose.textAsFlow
 import com.github.k1rakishou.chan.ui.controller.base.BaseFloatingComposeController
-import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
 import com.github.k1rakishou.chan.utils.InputWithQuerySorter
 import com.github.k1rakishou.core_themes.ThemeEngine
 import com.github.k1rakishou.model.data.descriptor.SiteDescriptor
@@ -70,7 +71,8 @@ class SelectBoardForSearchController(
   @Composable
   override fun BoxScope.BuildContent() {
     val chanTheme = LocalChanTheme.current
-    val isTablet = remember { AppModuleAndroidUtils.isTablet }
+    val windowSizeClass = LocalWindowSizeClass.current
+    val isTablet = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
     val fraction = if (isTablet) {
       0.8f
     } else {

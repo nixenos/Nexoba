@@ -1,6 +1,7 @@
 package com.github.k1rakishou.chan.core.net.update
 
 import android.os.Build
+import com.github.k1rakishou.chan.BuildConfig
 import com.github.k1rakishou.chan.core.base.okhttp.ProxiedOkHttpClient
 import com.github.k1rakishou.chan.core.usecase.LoadChangelogUseCase
 import com.github.k1rakishou.chan.utils.ReleaseHelpers
@@ -30,7 +31,7 @@ class UpdateApiRequest(
   suspend fun execute(): ModularResult<ApkReleaseInfo> {
     return ModularResult.Try {
       val request = Request.Builder()
-        .url("https://api.github.com/repos/K1rakishou/Kuroba-Experimental/releases")
+        .url(BuildConfig.RELEASES_API_URL)
         .get()
         .build()
 

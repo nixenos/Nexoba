@@ -3,27 +3,29 @@ package com.github.k1rakishou.core_themes
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import androidx.compose.material.ButtonColors
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.CheckboxColors
-import androidx.compose.material.CheckboxDefaults
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.SliderColors
-import androidx.compose.material.SliderDefaults
-import androidx.compose.material.SliderDefaults.DisabledTickAlpha
-import androidx.compose.material.SliderDefaults.InactiveTrackAlpha
-import androidx.compose.material.SliderDefaults.TickAlpha
-import androidx.compose.material.SwitchColors
-import androidx.compose.material.SwitchDefaults
-import androidx.compose.material.TextFieldColors
-import androidx.compose.material.TextFieldDefaults
-import androidx.compose.material.contentColorFor
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CheckboxColors
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.github.k1rakishou.core_themes.ThemeEngine.Companion.manipulateColor
+
+object KurobaContentAlpha {
+  const val high: Float = 1.0f
+  const val medium: Float = 0.74f
+  const val disabled: Float = 0.38f
+}
 
 @SuppressLint("ResourceType")
 open class ChanTheme(
@@ -59,6 +61,38 @@ open class ChanTheme(
   val scrollbarTrackColor: Int = ChanTheme.DefaultScrollbarTrackColor,
   val scrollbarThumbColorNormal: Int = ChanTheme.DefaultScrollbarThumbColorNormal,
   val scrollbarThumbColorDragged: Int = accentColor,
+  // Material 3 / Material You extended tonal roles (computed defaults keep legacy themes & JSON v1.2 intact)
+  val isMaterialYou: Boolean = false,
+  val surfaceContainerColor: Int = if (isLightTheme) {
+    manipulateColor(backColorSecondary, 0.96f)
+  } else {
+    manipulateColor(backColorSecondary, 1.15f)
+  },
+  val surfaceContainerHighColor: Int = if (isLightTheme) {
+    manipulateColor(backColorSecondary, 0.92f)
+  } else {
+    manipulateColor(backColorSecondary, 1.30f)
+  },
+  val surfaceContainerHighestColor: Int = if (isLightTheme) {
+    manipulateColor(backColorSecondary, 0.88f)
+  } else {
+    manipulateColor(backColorSecondary, 1.45f)
+  },
+  val primaryContainerColor: Int = if (isLightTheme) {
+    ThemeEngine.updateAlphaForColor(accentColor, 0.18f)
+  } else {
+    ThemeEngine.updateAlphaForColor(accentColor, 0.28f)
+  },
+  val onPrimaryContainerColor: Int = textColorPrimary,
+  val secondaryContainerColor: Int = if (isLightTheme) {
+    ThemeEngine.updateAlphaForColor(accentColor, 0.14f)
+  } else {
+    ThemeEngine.updateAlphaForColor(accentColor, 0.22f)
+  },
+  val onSecondaryContainerColor: Int = textColorPrimary,
+  val tertiaryColor: Int = postSavedReplyColor,
+  val tertiaryContainerColor: Int = ThemeEngine.updateAlphaForColor(postSavedReplyColor, 0.22f),
+  val outlineVariantColor: Int = dividerColor,
 ) {
 
   open fun copyTheme(
@@ -93,6 +127,17 @@ open class ChanTheme(
     scrollbarTrackColor: Int = this.scrollbarTrackColor,
     scrollbarThumbColorNormal: Int = this.scrollbarThumbColorNormal,
     scrollbarThumbColorDragged: Int = this.scrollbarThumbColorDragged,
+    isMaterialYou: Boolean = this.isMaterialYou,
+    surfaceContainerColor: Int = this.surfaceContainerColor,
+    surfaceContainerHighColor: Int = this.surfaceContainerHighColor,
+    surfaceContainerHighestColor: Int = this.surfaceContainerHighestColor,
+    primaryContainerColor: Int = this.primaryContainerColor,
+    onPrimaryContainerColor: Int = this.onPrimaryContainerColor,
+    secondaryContainerColor: Int = this.secondaryContainerColor,
+    onSecondaryContainerColor: Int = this.onSecondaryContainerColor,
+    tertiaryColor: Int = this.tertiaryColor,
+    tertiaryContainerColor: Int = this.tertiaryContainerColor,
+    outlineVariantColor: Int = this.outlineVariantColor,
   ): ChanTheme {
     return ChanTheme(
       name = name,
@@ -125,7 +170,18 @@ open class ChanTheme(
       bookmarkCounterNormalColor = bookmarkCounterNormalColor,
       scrollbarTrackColor = scrollbarTrackColor,
       scrollbarThumbColorNormal = scrollbarThumbColorNormal,
-      scrollbarThumbColorDragged = scrollbarThumbColorDragged
+      scrollbarThumbColorDragged = scrollbarThumbColorDragged,
+      isMaterialYou = isMaterialYou,
+      surfaceContainerColor = surfaceContainerColor,
+      surfaceContainerHighColor = surfaceContainerHighColor,
+      surfaceContainerHighestColor = surfaceContainerHighestColor,
+      primaryContainerColor = primaryContainerColor,
+      onPrimaryContainerColor = onPrimaryContainerColor,
+      secondaryContainerColor = secondaryContainerColor,
+      onSecondaryContainerColor = onSecondaryContainerColor,
+      tertiaryColor = tertiaryColor,
+      tertiaryContainerColor = tertiaryContainerColor,
+      outlineVariantColor = outlineVariantColor
     )
   }
 
@@ -157,6 +213,90 @@ open class ChanTheme(
   val scrollbarTrackColorCompose by lazy(LazyThreadSafetyMode.NONE) { Color(scrollbarTrackColor) }
   val scrollbarThumbColorNormalCompose by lazy(LazyThreadSafetyMode.NONE) { Color(scrollbarThumbColorNormal) }
   val scrollbarThumbColorDraggedCompose by lazy(LazyThreadSafetyMode.NONE) { Color(scrollbarThumbColorDragged) }
+
+  // Material 3 tonal surface & container Compose accessors
+  val surfaceContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(surfaceContainerColor) }
+  val surfaceContainerHighCompose by lazy(LazyThreadSafetyMode.NONE) { Color(surfaceContainerHighColor) }
+  val surfaceContainerHighestCompose by lazy(LazyThreadSafetyMode.NONE) { Color(surfaceContainerHighestColor) }
+  val primaryContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(primaryContainerColor) }
+  val onPrimaryContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(onPrimaryContainerColor) }
+  val secondaryContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(secondaryContainerColor) }
+  val onSecondaryContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(onSecondaryContainerColor) }
+  val tertiaryCompose by lazy(LazyThreadSafetyMode.NONE) { Color(tertiaryColor) }
+  val tertiaryContainerCompose by lazy(LazyThreadSafetyMode.NONE) { Color(tertiaryContainerColor) }
+  val outlineVariantCompose by lazy(LazyThreadSafetyMode.NONE) { Color(outlineVariantColor) }
+
+  fun toMaterial3ColorScheme(): ColorScheme {
+    val onAccent = ThemeEngine.resolveTextColor(accentColorCompose)
+    val onError = ThemeEngine.resolveTextColor(errorColorCompose)
+    return if (isLightTheme) {
+      lightColorScheme(
+        primary = accentColorCompose,
+        onPrimary = onAccent,
+        primaryContainer = primaryContainerCompose,
+        onPrimaryContainer = onPrimaryContainerCompose,
+        secondary = accentColorCompose,
+        onSecondary = onAccent,
+        secondaryContainer = secondaryContainerCompose,
+        onSecondaryContainer = onSecondaryContainerCompose,
+        tertiary = tertiaryCompose,
+        onTertiary = ThemeEngine.resolveTextColor(tertiaryCompose),
+        tertiaryContainer = tertiaryContainerCompose,
+        onTertiaryContainer = textColorPrimaryCompose,
+        background = backColorCompose,
+        onBackground = textColorPrimaryCompose,
+        surface = backColorCompose,
+        onSurface = textColorPrimaryCompose,
+        surfaceVariant = surfaceContainerHighestCompose,
+        onSurfaceVariant = textColorSecondaryCompose,
+        surfaceContainerLowest = backColorCompose,
+        surfaceContainerLow = backColorSecondaryCompose,
+        surfaceContainer = surfaceContainerCompose,
+        surfaceContainerHigh = surfaceContainerHighCompose,
+        surfaceContainerHighest = surfaceContainerHighestCompose,
+        outline = textColorHintCompose,
+        outlineVariant = outlineVariantCompose,
+        error = errorColorCompose,
+        onError = onError,
+        inverseSurface = Color(0xFF313033),
+        inverseOnSurface = Color(0xFFF4EFF4),
+        inversePrimary = accentColorCompose
+      )
+    } else {
+      darkColorScheme(
+        primary = accentColorCompose,
+        onPrimary = onAccent,
+        primaryContainer = primaryContainerCompose,
+        onPrimaryContainer = onPrimaryContainerCompose,
+        secondary = accentColorCompose,
+        onSecondary = onAccent,
+        secondaryContainer = secondaryContainerCompose,
+        onSecondaryContainer = onSecondaryContainerCompose,
+        tertiary = tertiaryCompose,
+        onTertiary = ThemeEngine.resolveTextColor(tertiaryCompose),
+        tertiaryContainer = tertiaryContainerCompose,
+        onTertiaryContainer = textColorPrimaryCompose,
+        background = backColorCompose,
+        onBackground = textColorPrimaryCompose,
+        surface = backColorCompose,
+        onSurface = textColorPrimaryCompose,
+        surfaceVariant = surfaceContainerHighestCompose,
+        onSurfaceVariant = textColorSecondaryCompose,
+        surfaceContainerLowest = backColorCompose,
+        surfaceContainerLow = backColorSecondaryCompose,
+        surfaceContainer = surfaceContainerCompose,
+        surfaceContainerHigh = surfaceContainerHighCompose,
+        surfaceContainerHighest = surfaceContainerHighestCompose,
+        outline = textColorHintCompose,
+        outlineVariant = outlineVariantCompose,
+        error = errorColorCompose,
+        onError = onError,
+        inverseSurface = Color(0xFFE6E1E5),
+        inverseOnSurface = Color(0xFF313033),
+        inversePrimary = accentColorCompose
+      )
+    }
+  }
 
   val selectedOnBackColor: Color
     get() {
@@ -233,117 +373,127 @@ open class ChanTheme(
 
   @Composable
   fun textFieldColors(): TextFieldColors {
-    val disabledAlpha = ContentAlpha.disabled
+    val iconColor = textColorSecondaryCompose
 
-    val backColorDisabled = remember(key1 = backColorCompose) { backColorCompose.copy(alpha = disabledAlpha) }
-    val iconColor = remember(key1 = backColorCompose) { backColorCompose.copy(alpha = TextFieldDefaults.IconOpacity) }
-
-    return TextFieldDefaults.outlinedTextFieldColors(
-      textColor = textColorPrimaryCompose,
-      disabledTextColor = textColorPrimaryCompose.copy(ContentAlpha.disabled),
-      backgroundColor = Color.Transparent,
+    return OutlinedTextFieldDefaults.colors(
+      focusedTextColor = textColorPrimaryCompose,
+      unfocusedTextColor = textColorPrimaryCompose,
+      disabledTextColor = textColorPrimaryCompose.copy(alpha = KurobaContentAlpha.disabled),
+      errorTextColor = textColorPrimaryCompose,
+      focusedContainerColor = Color.Transparent,
+      unfocusedContainerColor = Color.Transparent,
+      disabledContainerColor = Color.Transparent,
+      errorContainerColor = Color.Transparent,
       cursorColor = accentColorCompose,
-      focusedBorderColor = accentColorCompose.copy(alpha = ContentAlpha.high),
-      unfocusedBorderColor = defaultColors.controlNormalColorCompose.copy(alpha = ContentAlpha.medium),
-      disabledBorderColor = defaultColors.controlNormalColorCompose.copy(alpha = ContentAlpha.disabled),
-      focusedLabelColor = accentColorCompose.copy(alpha = ContentAlpha.high),
-      unfocusedLabelColor = defaultColors.controlNormalColorCompose.copy(alpha = ContentAlpha.medium),
-      disabledLabelColor = defaultColors.controlNormalColorCompose.copy(ContentAlpha.disabled),
-      leadingIconColor = iconColor,
-      disabledLeadingIconColor = iconColor.copy(alpha = ContentAlpha.disabled),
-      errorLeadingIconColor = iconColor,
-      trailingIconColor = iconColor,
-      disabledTrailingIconColor = iconColor.copy(alpha = ContentAlpha.disabled),
-      placeholderColor = backColorDisabled.copy(ContentAlpha.medium),
-      disabledPlaceholderColor = backColorDisabled.copy(ContentAlpha.disabled),
-      errorBorderColor = errorColorCompose,
-      errorTrailingIconColor = errorColorCompose,
       errorCursorColor = errorColorCompose,
+      focusedBorderColor = accentColorCompose,
+      unfocusedBorderColor = defaultColors.controlNormalColorCompose.copy(alpha = KurobaContentAlpha.medium),
+      disabledBorderColor = defaultColors.controlNormalColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      errorBorderColor = errorColorCompose,
+      focusedLabelColor = accentColorCompose,
+      unfocusedLabelColor = textColorSecondaryCompose,
+      disabledLabelColor = textColorSecondaryCompose.copy(alpha = KurobaContentAlpha.disabled),
       errorLabelColor = errorColorCompose,
+      focusedLeadingIconColor = iconColor,
+      unfocusedLeadingIconColor = iconColor,
+      disabledLeadingIconColor = iconColor.copy(alpha = KurobaContentAlpha.disabled),
+      errorLeadingIconColor = errorColorCompose,
+      focusedTrailingIconColor = iconColor,
+      unfocusedTrailingIconColor = iconColor,
+      disabledTrailingIconColor = iconColor.copy(alpha = KurobaContentAlpha.disabled),
+      errorTrailingIconColor = errorColorCompose,
+      focusedPlaceholderColor = textColorHintCompose,
+      unfocusedPlaceholderColor = textColorHintCompose,
+      disabledPlaceholderColor = textColorHintCompose.copy(alpha = KurobaContentAlpha.disabled),
+      errorPlaceholderColor = textColorHintCompose
     )
   }
 
   @Composable
-  fun checkBoxColors(): CheckboxColors {
+  fun checkBoxColors(): CheckboxColors = m3CheckBoxColors()
+
+  @Composable
+  fun buttonColors(): ButtonColors = m3ButtonColors()
+
+  @Composable
+  fun barButtonColors(): ButtonColors = m3TextButtonColors()
+
+  @Composable
+  fun sliderColors(): SliderColors = m3SliderColors()
+
+  @Composable
+  fun switchColors(): SwitchColors = m3SwitchColors()
+
+  @Composable
+  fun m3ButtonColors(): ButtonColors {
+    val onAccent = ThemeEngine.resolveTextColor(accentColorCompose)
+    return ButtonDefaults.buttonColors(
+      containerColor = accentColorCompose,
+      contentColor = onAccent,
+      disabledContainerColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledContentColor = onAccent.copy(alpha = KurobaContentAlpha.disabled)
+    )
+  }
+
+  @Composable
+  fun m3TonalButtonColors(): ButtonColors {
+    return ButtonDefaults.filledTonalButtonColors(
+      containerColor = secondaryContainerCompose,
+      contentColor = onSecondaryContainerCompose,
+      disabledContainerColor = secondaryContainerCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledContentColor = onSecondaryContainerCompose.copy(alpha = KurobaContentAlpha.disabled)
+    )
+  }
+
+  @Composable
+  fun m3TextButtonColors(): ButtonColors {
+    return ButtonDefaults.textButtonColors(
+      containerColor = Color.Transparent,
+      contentColor = accentColorCompose,
+      disabledContainerColor = Color.Transparent,
+      disabledContentColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled)
+    )
+  }
+
+  @Composable
+  fun m3CheckBoxColors(): CheckboxColors {
     return CheckboxDefaults.colors(
       checkedColor = accentColorCompose,
-      uncheckedColor = accentColorCompose.copy(alpha = 0.6f),
-      checkmarkColor = backColorCompose,
-      disabledColor = accentColorCompose.copy(alpha = ContentAlpha.disabled),
-      disabledIndeterminateColor = accentColorCompose.copy(alpha = ContentAlpha.disabled)
+      uncheckedColor = textColorSecondaryCompose,
+      checkmarkColor = ThemeEngine.resolveTextColor(accentColorCompose),
+      disabledCheckedColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledUncheckedColor = textColorSecondaryCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledIndeterminateColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled)
     )
   }
 
   @Composable
-  fun buttonColors(): ButtonColors {
-    return ButtonDefaults.buttonColors(
-      backgroundColor = accentColorCompose,
-      contentColor = backColorCompose,
-      disabledBackgroundColor = accentColorCompose.copy(alpha = ContentAlpha.disabled),
-      disabledContentColor = backColorCompose.copy(alpha = ContentAlpha.disabled)
+  fun m3SwitchColors(): SwitchColors {
+    return SwitchDefaults.colors(
+      checkedThumbColor = ThemeEngine.resolveTextColor(accentColorCompose),
+      checkedTrackColor = accentColorCompose,
+      uncheckedThumbColor = textColorHintCompose,
+      uncheckedTrackColor = surfaceContainerHighestCompose,
+      uncheckedBorderColor = textColorHintCompose,
+      disabledCheckedThumbColor = ThemeEngine.resolveTextColor(accentColorCompose).copy(alpha = KurobaContentAlpha.disabled),
+      disabledCheckedTrackColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledUncheckedThumbColor = textColorHintCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledUncheckedTrackColor = surfaceContainerHighestCompose.copy(alpha = KurobaContentAlpha.disabled)
     )
   }
 
   @Composable
-  fun barButtonColors(): ButtonColors {
-    return ButtonDefaults.buttonColors(
-      backgroundColor = Color.Unspecified,
-      contentColor = accentColorCompose,
-      disabledBackgroundColor = Color.Unspecified,
-      disabledContentColor = accentColorCompose.copy(alpha = ContentAlpha.disabled)
-    )
-  }
-
-  @Composable
-  fun sliderColors(): SliderColors {
-    val disabledThumbColor = accentColorCompose.copy(alpha = ContentAlpha.disabled)
-    val disabledActiveTrackColor = disabledThumbColor.copy(alpha = SliderDefaults.DisabledActiveTrackAlpha)
-    val disabledInactiveTrackColor = disabledActiveTrackColor.copy(alpha = SliderDefaults.DisabledInactiveTrackAlpha)
-    val activeTickColor = contentColorFor(accentColorCompose).copy(alpha = TickAlpha)
-
+  fun m3SliderColors(): SliderColors {
+    val activeTickColor = ThemeEngine.resolveTextColor(accentColorCompose).copy(alpha = 0.54f)
     return SliderDefaults.colors(
       thumbColor = accentColorCompose,
-      disabledThumbColor = disabledThumbColor,
       activeTrackColor = accentColorCompose,
-      inactiveTrackColor = accentColorCompose.copy(alpha = InactiveTrackAlpha),
-      disabledActiveTrackColor = disabledActiveTrackColor,
-      disabledInactiveTrackColor = disabledInactiveTrackColor,
+      inactiveTrackColor = secondaryContainerCompose,
       activeTickColor = activeTickColor,
-      inactiveTickColor = accentColorCompose.copy(alpha = TickAlpha),
-      disabledActiveTickColor = activeTickColor.copy(alpha = DisabledTickAlpha),
-      disabledInactiveTickColor = disabledInactiveTrackColor.copy(alpha = DisabledTickAlpha)
-    )
-  }
-
-  @Composable
-  fun switchColors(): SwitchColors {
-    val checkedThumbColor = accentColorCompose
-    val uncheckedThumbColor = remember(key1 = defaultColors.controlNormalColorCompose) {
-      manipulateColor(defaultColors.controlNormalColorCompose, 1.2f)
-    }
-    val uncheckedTrackColor = remember(key1 = defaultColors.controlNormalColorCompose) {
-      manipulateColor(defaultColors.controlNormalColorCompose, .6f)
-    }
-
-    return SwitchDefaults.colors(
-      checkedThumbColor = checkedThumbColor,
-      checkedTrackColor = checkedThumbColor,
-      checkedTrackAlpha = 0.54f,
-      uncheckedThumbColor = uncheckedThumbColor,
-      uncheckedTrackColor = uncheckedTrackColor,
-      uncheckedTrackAlpha = 0.38f,
-      disabledCheckedThumbColor = checkedThumbColor
-        .copy(alpha = ContentAlpha.disabled)
-        .compositeOver(uncheckedThumbColor),
-      disabledCheckedTrackColor = checkedThumbColor
-        .copy(alpha = ContentAlpha.disabled)
-        .compositeOver(uncheckedThumbColor),
-      disabledUncheckedThumbColor = uncheckedThumbColor
-        .copy(alpha = ContentAlpha.disabled)
-        .compositeOver(uncheckedThumbColor),
-      disabledUncheckedTrackColor = uncheckedThumbColor
-        .copy(alpha = ContentAlpha.disabled)
-        .compositeOver(uncheckedThumbColor)
+      inactiveTickColor = accentColorCompose.copy(alpha = 0.54f),
+      disabledThumbColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledActiveTrackColor = accentColorCompose.copy(alpha = KurobaContentAlpha.disabled),
+      disabledInactiveTrackColor = secondaryContainerCompose.copy(alpha = KurobaContentAlpha.disabled)
     )
   }
 

@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -472,9 +472,9 @@ class FiltersController(
           }
 
           if (index in 0 until (totalCount - 1)) {
-            Divider(
+            HorizontalDivider(
               modifier = Modifier.padding(horizontal = 4.dp),
-              color = chanTheme.dividerColorCompose,
+              color = chanTheme.outlineVariantCompose,
               thickness = 1.dp
             )
           }
@@ -576,7 +576,7 @@ class FiltersController(
 
   private fun exportFilters(toolbarMenuOverflowItem: ToolbarMenuOverflowItem) {
     val dateString = FILTER_DATE_FORMAT.print(DateTime.now())
-    val exportFileName = "KurobaEx_exported_filters_($dateString).json"
+    val exportFileName = "Nexoba_exported_filters_($dateString).json"
 
     fileChooser.openCreateFileDialog(exportFileName, object : FileCreateCallback() {
       override fun onCancel(reason: String) {

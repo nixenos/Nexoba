@@ -2,7 +2,7 @@ package com.github.k1rakishou.chan.ui.compose.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -35,7 +35,7 @@ fun KurobaComposeIcon(
     }
   }
 
-  val alpha = if (enabled) ContentAlpha.high else ContentAlpha.disabled
+  val alpha = if (enabled) KurobaContentAlpha.high else KurobaContentAlpha.disabled
 
   Image(
     modifier = modifier,

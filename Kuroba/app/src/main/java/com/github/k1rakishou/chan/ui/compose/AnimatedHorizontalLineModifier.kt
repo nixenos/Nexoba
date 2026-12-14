@@ -2,7 +2,7 @@ package com.github.k1rakishou.chan.ui.compose
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.material.ContentAlpha
+import com.github.k1rakishou.core_themes.KurobaContentAlpha
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,9 +25,9 @@ fun Modifier.animatedHorizontalLine(
 ): Modifier {
   return composed {
     val chanTheme = LocalChanTheme.current
-    val disabledAlpha = ContentAlpha.disabled
-    val highAlpha = ContentAlpha.high
-    val mediumAlpha = ContentAlpha.medium
+    val disabledAlpha = KurobaContentAlpha.disabled
+    val highAlpha = KurobaContentAlpha.high
+    val mediumAlpha = KurobaContentAlpha.medium
 
     val disabledIndicatorColor = remember(key1 = chanTheme) {
       chanTheme.defaultColors.controlNormalColorCompose.copy(alpha = disabledAlpha)

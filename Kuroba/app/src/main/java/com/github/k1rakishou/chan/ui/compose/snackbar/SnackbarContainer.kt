@@ -14,6 +14,9 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,10 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FractionalThreshold
-import androidx.compose.material.rememberSwipeableState
-import androidx.compose.material.swipeable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -359,7 +358,6 @@ private class AnimationData(
 
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun KurobaSnackbarItem(
   containerWidth: Int,
@@ -389,7 +387,7 @@ private fun KurobaSnackbarItem(
   }
 
   val backgroundColor = when (snackbarInfo.snackbarType) {
-    SnackbarType.Default -> chanTheme.backColorSecondaryCompose
+    SnackbarType.Default -> chanTheme.surfaceContainerHighestCompose
     SnackbarType.Toast -> Color.White
     SnackbarType.ErrorToast -> chanTheme.errorColorCompose
   }
@@ -466,23 +464,23 @@ private fun KurobaSnackbarItem(
     SnackbarType.Toast -> true
   }
 
-  val anchors = remember(key1 = containerWidth) {
-    mapOf(
-      (-containerWidth.toFloat()) to Anchors.SwipedLeft,
-      0f to Anchors.Visible,
-      containerWidth.toFloat() to Anchors.SwipedRight
-    )
+  val swipeScope = rememberCoroutineScope()
+  val swipeOffsetAnimatable = remember(key1 = snackbarInfo.snackbarIdForCompose) { Animatable(0f) }
+  var swipedAway by remember(key1 = snackbarInfo.snackbarIdForCompose) { mutableStateOf(false) }
+
+  val draggableState = rememberDraggableState { delta ->
+    if (canBeSwipedAway && !swipedAway) {
+      swipeScope.launch {
+        swipeOffsetAnimatable.snapTo(swipeOffsetAnimatable.value + delta)
+      }
+    }
   }
 
-  val swipeableState = rememberSwipeableState(initialValue = Anchors.Visible)
-  val currentOffset by swipeableState.offset
-  val currentValue = swipeableState.currentValue
-
   LaunchedEffect(
-    key1 = currentValue,
+    key1 = swipedAway,
     key2 = snackbarInfo.snackbarIdForCompose,
     block = {
-      if (currentValue != Anchors.Visible) {
+      if (swipedAway) {
         onSnackbarSwipedAway(snackbarInfo.snackbarIdForCompose)
       }
     }
@@ -492,14 +490,29 @@ private fun KurobaSnackbarItem(
     modifier = Modifier
       .fillMaxWidth()
       .wrapContentHeight()
-      .swipeable(
+      .draggable(
         enabled = canBeSwipedAway,
-        state = swipeableState,
-        anchors = anchors,
+        state = draggableState,
         orientation = Orientation.Horizontal,
-        thresholds = { _, _ -> FractionalThreshold(.5f) },
+        onDragStopped = { velocity ->
+          val widthF = containerWidth.toFloat().coerceAtLeast(1f)
+          val offset = swipeOffsetAnimatable.value
+          val dismissThreshold = widthF * 0.4f
+          val shouldDismiss = kotlin.math.abs(offset) >= dismissThreshold || kotlin.math.abs(velocity) >= 600f
+          if (shouldDismiss) {
+            val target = if (offset >= 0f && velocity >= 0f || offset > 0f) widthF else -widthF
+            swipeScope.launch {
+              swipeOffsetAnimatable.animateTo(target, tween(durationMillis = 150))
+              swipedAway = true
+            }
+          } else {
+            swipeScope.launch {
+              swipeOffsetAnimatable.animateTo(0f, tween(durationMillis = 150))
+            }
+          }
+        }
       )
-      .absoluteOffset { IntOffset(currentOffset.toInt(), 0) }
+      .absoluteOffset { IntOffset(swipeOffsetAnimatable.value.toInt(), 0) }
       .graphicsLayer { alpha = animatedAlpha }
       .onGloballyPositioned { layoutCoordinates ->
         onSnackbarSizeChanged(snackbarInfo.snackbarId, layoutCoordinates.size)
@@ -519,7 +532,8 @@ private fun KurobaSnackbarItem(
         )
         .wrapContentWidth(),
       backgroundColor = backgroundColor,
-      elevation = 4.dp
+      shape = RoundedCornerShape(12.dp),
+      elevation = 3.dp
     ) {
       Row(
         modifier = Modifier
@@ -740,10 +754,4 @@ private fun RowScope.KurobaSnackbarContent(
       }
     }
   }
-}
-
-private enum class Anchors {
-  SwipedLeft,
-  Visible,
-  SwipedRight
 }

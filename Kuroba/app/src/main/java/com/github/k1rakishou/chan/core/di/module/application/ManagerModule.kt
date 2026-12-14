@@ -83,7 +83,13 @@ import com.github.k1rakishou.chan.features.posting.PostingServiceDelegate
 import com.github.k1rakishou.chan.features.posting.solvers.two_captcha.TwoCaptchaSolver
 import com.github.k1rakishou.chan.features.toolbar.KurobaToolbarStateManager
 import com.github.k1rakishou.chan.features.webview.HeadlessWebViewTaskExecutor
+import com.github.k1rakishou.chan.core.cache.AttachmentCacheRegistry
+import com.github.k1rakishou.chan.core.cache.downloader.ChunkedMediaDownloader
+import com.github.k1rakishou.chan.core.manager.ThreadAttachmentPrefetchManager
+import com.github.k1rakishou.chan.features.preview.MediaPeekOverlayController
 import com.github.k1rakishou.chan.ui.captcha.CaptchaHolder
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4CloudCaptchaSolver
+import com.github.k1rakishou.chan.ui.captcha.chan4.Chan4SpamFilterDelayTracker
 import com.github.k1rakishou.chan.ui.compose.snackbar.manager.SnackbarManagerFactory
 import com.github.k1rakishou.chan.ui.globalstate.GlobalUiStateHolder
 import com.github.k1rakishou.chan.ui.helper.AppResources
@@ -91,6 +97,7 @@ import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
 import com.github.k1rakishou.common.AndroidUtils
 import com.github.k1rakishou.common.AppConstants
 import com.github.k1rakishou.core_logger.Logger
+import com.github.k1rakishou.chan.core.manager.WindowLayoutMetricsManager
 import com.github.k1rakishou.core_logger.Logger.deps
 import com.github.k1rakishou.core_themes.ThemeEngine
 import com.github.k1rakishou.fsaf.FileManager
@@ -124,6 +131,15 @@ import javax.inject.Singleton
 
 @Module
 class ManagerModule {
+  @Provides
+  @Singleton
+  fun provideWindowLayoutMetricsManager(
+    appContext: Context
+  ): WindowLayoutMetricsManager {
+    deps("WindowLayoutMetricsManager")
+    return WindowLayoutMetricsManager(appContext)
+  }
+
   @Provides
   @Singleton
   fun provideNotificationManagerCompat(applicationContext: Context): NotificationManagerCompat {
@@ -805,7 +821,9 @@ class ManagerModule {
     lastReplyRepository: Lazy<LastReplyRepository>,
     chanPostRepository: Lazy<ChanPostRepository>,
     twoCaptchaSolver: Lazy<TwoCaptchaSolver>,
-    captchaHolder: Lazy<CaptchaHolder>
+    captchaHolder: Lazy<CaptchaHolder>,
+    chan4CloudCaptchaSolver: Lazy<Chan4CloudCaptchaSolver>,
+    chan4SpamFilterDelayTracker: Lazy<Chan4SpamFilterDelayTracker>
   ): PostingServiceDelegate {
     deps("PostingServiceDelegate")
     return PostingServiceDelegate(
@@ -821,7 +839,62 @@ class ManagerModule {
       lastReplyRepository,
       chanPostRepository,
       twoCaptchaSolver,
-      captchaHolder
+      captchaHolder,
+      chan4CloudCaptchaSolver,
+      chan4SpamFilterDelayTracker
+    )
+  }
+
+  @Singleton
+  @Provides
+  fun provideAttachmentCacheRegistry(
+    cacheHandler: Lazy<CacheHandler>,
+    threadDownloadManager: Lazy<ThreadDownloadManager>
+  ): AttachmentCacheRegistry {
+    deps("AttachmentCacheRegistry")
+    return AttachmentCacheRegistry(
+      cacheHandlerLazy = cacheHandler,
+      threadDownloadManagerLazy = threadDownloadManager
+    )
+  }
+
+  @Singleton
+  @Provides
+  fun provideThreadAttachmentPrefetchManager(
+    appScope: CoroutineScope,
+    kurobaSettings: KurobaSettings,
+    archivesManager: Lazy<ArchivesManager>,
+    chunkedMediaDownloader: Lazy<ChunkedMediaDownloader>,
+    attachmentCacheRegistry: Lazy<AttachmentCacheRegistry>,
+    prefetchStateManager: Lazy<PrefetchStateManager>
+  ): ThreadAttachmentPrefetchManager {
+    deps("ThreadAttachmentPrefetchManager")
+    return ThreadAttachmentPrefetchManager(
+      appScope = appScope,
+      kurobaSettings = kurobaSettings,
+      archivesManagerLazy = archivesManager,
+      chunkedMediaDownloaderLazy = chunkedMediaDownloader,
+      attachmentCacheRegistryLazy = attachmentCacheRegistry,
+      prefetchStateManagerLazy = prefetchStateManager
+    )
+  }
+
+  @Singleton
+  @Provides
+  fun provideMediaPeekOverlayController(
+    appScope: CoroutineScope,
+    kurobaSettings: KurobaSettings,
+    attachmentCacheRegistry: Lazy<AttachmentCacheRegistry>,
+    chunkedMediaDownloader: Lazy<ChunkedMediaDownloader>,
+    hapticFeedbackManager: Lazy<HapticFeedbackManager>
+  ): MediaPeekOverlayController {
+    deps("MediaPeekOverlayController")
+    return MediaPeekOverlayController(
+      appScope = appScope,
+      kurobaSettings = kurobaSettings,
+      attachmentCacheRegistryLazy = attachmentCacheRegistry,
+      chunkedMediaDownloaderLazy = chunkedMediaDownloader,
+      hapticFeedbackManagerLazy = hapticFeedbackManager
     )
   }
 

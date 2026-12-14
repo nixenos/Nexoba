@@ -135,6 +135,26 @@ sealed class KurobaSettingKey(val raw: String) {
     data object MarkHotPostsOnScrollbar : Application("MarkHotPostsOnScrollbar")
     data object GlobalNsfwMode : Application("GlobalNsfwMode")
     data object AppUpdate : Application("AppUpdate")
+
+    // WS-2: 4chan Captcha Resolver (Chance port)
+    data object CloudCaptchaSolverConsent : Application("CloudCaptchaSolverConsent")
+    data object UseHeadlessCloudCaptchaSolver : Application("UseHeadlessCloudCaptchaSolver")
+    data object ContributeCaptchas : Application("ContributeCaptchas")
+    data object CloudCaptchaSolverBaseUrl : Application("CloudCaptchaSolverBaseUrl")
+    data object UseChan4SpamFilterWorkarounds : Application("UseChan4SpamFilterWorkarounds")
+
+    // WS-3: Preview & Prefetch Engine (Chance port)
+    data object AutoCacheAttachmentsMode : Application("AutoCacheAttachmentsMode")
+    data object FullQualityThumbnailsMode : Application("FullQualityThumbnailsMode")
+    data object AlwaysAutoloadTappedAttachment : Application("AlwaysAutoloadTappedAttachment")
+    data object PrefetchMaxFileSizeMb : Application("PrefetchMaxFileSizeMb")
+    data object ImagePeekingMode : Application("ImagePeekingMode")
+    data object HoverPopupDelayMs : Application("HoverPopupDelayMs")
+
+    // WS-4: Material You & Dynamic Color
+    data object UseMaterialYou : Application("UseMaterialYou")
+    data object MaterialYouPureBlack : Application("MaterialYouPureBlack")
+    data object MaterialYouSeedColor : Application("MaterialYouSeedColor")
   }
 
   sealed class Internal(key: String) : KurobaSettingKey(key) {

@@ -4,10 +4,13 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Rect
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -15,8 +18,10 @@ import androidx.core.animation.addListener
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withTranslation
 import com.github.k1rakishou.chan.R
+import com.github.k1rakishou.chan.core.cache.AttachmentCacheRegistry
 import com.github.k1rakishou.chan.core.cache.CacheFileType
 import com.github.k1rakishou.chan.core.cache.CacheHandler
+import com.github.k1rakishou.chan.features.preview.MediaPeekOverlayController
 import com.github.k1rakishou.chan.core.concurrency.KurobaCoroutineScope
 import com.github.k1rakishou.chan.core.image.ImageLoaderDeprecated
 import com.github.k1rakishou.chan.core.manager.PrefetchState
@@ -77,6 +82,10 @@ class PostImageThumbnailView @JvmOverloads constructor(
   lateinit var cacheHandlerLazy: Lazy<CacheHandler>
   @Inject
   lateinit var revealedSpoilerImagesManagerLazy: Lazy<RevealedSpoilerImagesManager>
+  @Inject
+  lateinit var attachmentCacheRegistryLazy: Lazy<AttachmentCacheRegistry>
+  @Inject
+  lateinit var mediaPeekOverlayControllerLazy: Lazy<MediaPeekOverlayController>
 
   private val scope = KurobaCoroutineScope()
   private val thirdEyeIcon by lazy { getDrawable(R.drawable.ic_baseline_eye_24).mutate() }
@@ -122,6 +131,18 @@ class PostImageThumbnailView @JvmOverloads constructor(
     thumbnail = findViewById(R.id.thumbnail_view)
     thumbnailOmittedFilesCountContainer = findViewById(R.id.thumbnail_omitted_files_count_container)
     thumbnailOmittedFilesCount = findViewById(R.id.thumbnail_omitted_files_count)
+
+    val cornerRadiusPx = dp(8f).toFloat()
+    outlineProvider = object : ViewOutlineProvider() {
+      override fun getOutline(view: View, outline: Outline) {
+        outline.setRoundRect(0, 0, view.width, view.height, cornerRadiusPx)
+      }
+    }
+    clipToOutline = true
+
+    if (!isInEditMode) {
+      mediaPeekOverlayControllerLazy.get().attachToThumbnailView(this) { postImage }
+    }
   }
 
   fun imageUrl(): String? {
@@ -143,6 +164,7 @@ class PostImageThumbnailView @JvmOverloads constructor(
     listenForNsfwSettingUpdates()
     listenForThirdEyeUpdates(postImage)
     listenForRevealedSpoilers()
+    listenForAttachmentCacheUpgrades(postImage)
 
     if (prefetchingEnabled) {
       listenForPrefetchEvents(postImage)
@@ -217,6 +239,36 @@ class PostImageThumbnailView @JvmOverloads constructor(
       prefetchStateManager.prefetchEventFlow
         .filter { prefetchState -> prefetchState.postImage.equalUrl(postImage) }
         .collectLatest { prefetchState -> onPrefetchStateChanged(prefetchState) }
+    }
+  }
+
+  private fun listenForAttachmentCacheUpgrades(boundImage: ChanPostImage) {
+    val imageUrl = boundImage.imageUrl ?: return
+    if (boundImage.type != ChanPostImageType.STATIC) {
+      return
+    }
+    scope.launch {
+      attachmentCacheRegistryLazy.get().cacheEvents
+        .filter { event ->
+          event.url == imageUrl && event.status == AttachmentCacheRegistry.AttachmentCacheStatus.Cached
+        }
+        .collectLatest {
+          val current = postImage ?: return@collectLatest
+          val options = thumbnailViewOptions ?: return@collectLatest
+          if (!current.equalUrl(boundImage)) {
+            return@collectLatest
+          }
+          val canSwap = !current.imageSpoilered(kurobaSettings)
+            || kurobaSettings.application.postThumbnailRemoveImageSpoilers.read()
+          if (canSwap) {
+            bindPostImage(
+              postImage = current,
+              canUseHighResCells = canUseHighResCells,
+              thumbnailViewOptions = options,
+              forcedAfterPrefetchFinished = true
+            )
+          }
+        }
     }
   }
 
@@ -523,13 +575,23 @@ class PostImageThumbnailView @JvmOverloads constructor(
         || prefetchStateManager.isPrefetched(postImage)
     }
 
+    val isCachedInRegistry = postImage.imageUrl?.let { attachmentCacheRegistryLazy.get().isKnownCachedFast(it) } == true
+    val fullQualityAllowed = AppModuleAndroidUtils.shouldLoadForNetworkType(
+      kurobaSettings.application.fullQualityThumbnailsMode.readBlocking()
+    )
+
     val highRes = hasImageUrl
-      && canUseHighResCells
       && postImage.type == ChanPostImageType.STATIC
-      && prefetchingDisabledOrAlreadyPrefetched()
-      && kurobaSettings.application.highResCells.readBlocking()
       && postImage.canBeUsedAsHighResolutionThumbnail(kurobaSettings)
-      && canAutoLoad(kurobaSettings, cacheHandler, postImage)
+      && (
+        isCachedInRegistry
+          || fullQualityAllowed
+          || (
+            canUseHighResCells
+              && kurobaSettings.application.highResCells.readBlocking()
+              && canAutoLoad(kurobaSettings, cacheHandler, postImage)
+            )
+      )
 
     if (highRes) {
       url = postImage.imageUrl?.toString()

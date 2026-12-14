@@ -6,15 +6,14 @@ import android.util.AttributeSet
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
 import com.github.k1rakishou.core_themes.IColorizableWidget
 import com.github.k1rakishou.core_themes.ThemeEngine
-import com.github.k1rakishou.core_themes.ThemeEngine.Companion.manipulateColor
-import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.materialswitch.MaterialSwitch
 import javax.inject.Inject
 
 class ColorizableSwitchMaterial @JvmOverloads constructor(
   context: Context,
   attrs: AttributeSet? = null,
-  defStyleAttr: Int = androidx.appcompat.R.attr.switchStyle
-) : SwitchMaterial(context, attrs, defStyleAttr),
+  defStyleAttr: Int = com.google.android.material.R.attr.materialSwitchStyle
+) : MaterialSwitch(context, attrs, defStyleAttr),
   IColorizableWidget {
 
   @Inject
@@ -38,6 +37,13 @@ class ColorizableSwitchMaterial @JvmOverloads constructor(
       return
     }
 
+    val theme = themeEngine.chanTheme
+    val onAccent = if (ThemeEngine.isDarkColor(theme.accentColor)) {
+      android.graphics.Color.WHITE
+    } else {
+      android.graphics.Color.BLACK
+    }
+
     thumbTintList = ColorStateList(
       arrayOf(
         intArrayOf(android.R.attr.state_enabled, android.R.attr.state_checked),
@@ -46,10 +52,10 @@ class ColorizableSwitchMaterial @JvmOverloads constructor(
         intArrayOf(-android.R.attr.state_enabled, -android.R.attr.state_checked),
       ),
       intArrayOf(
-        themeEngine.chanTheme.accentColor,
-        manipulateColor(themeEngine.chanTheme.defaultColors.controlNormalColor, 1.2f),
-        themeEngine.chanTheme.getControlDisabledColor(themeEngine.chanTheme.accentColor),
-        themeEngine.chanTheme.getControlDisabledColor(themeEngine.chanTheme.defaultColors.controlNormalColor),
+        onAccent,
+        theme.textColorHint,
+        theme.getControlDisabledColor(onAccent),
+        theme.getControlDisabledColor(theme.textColorHint),
       )
     )
 
@@ -61,10 +67,21 @@ class ColorizableSwitchMaterial @JvmOverloads constructor(
         intArrayOf(-android.R.attr.state_enabled, -android.R.attr.state_checked),
       ),
       intArrayOf(
-        manipulateColor(themeEngine.chanTheme.accentColor, .6f),
-        manipulateColor(themeEngine.chanTheme.defaultColors.controlNormalColor, .6f),
-        themeEngine.chanTheme.getControlDisabledColor(themeEngine.chanTheme.accentColor),
-        themeEngine.chanTheme.getControlDisabledColor(themeEngine.chanTheme.defaultColors.controlNormalColor),
+        theme.accentColor,
+        theme.surfaceContainerHighestColor,
+        theme.getControlDisabledColor(theme.accentColor),
+        theme.getControlDisabledColor(theme.surfaceContainerHighestColor),
+      )
+    )
+
+    trackDecorationTintList = ColorStateList(
+      arrayOf(
+        intArrayOf(android.R.attr.state_checked),
+        intArrayOf(-android.R.attr.state_checked),
+      ),
+      intArrayOf(
+        theme.accentColor,
+        theme.textColorHint,
       )
     )
   }

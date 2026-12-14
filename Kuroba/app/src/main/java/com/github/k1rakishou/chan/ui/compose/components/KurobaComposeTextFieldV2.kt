@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -17,8 +18,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.TextFieldDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -41,7 +42,7 @@ import com.github.k1rakishou.chan.ui.compose.animatedHorizontalLine
 import com.github.k1rakishou.chan.ui.compose.collectTextFontSize
 import com.github.k1rakishou.chan.ui.compose.providers.LocalChanTheme
 
-@OptIn(ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KurobaComposeTextFieldV2(
   state: TextFieldState,
@@ -52,7 +53,7 @@ fun KurobaComposeTextFieldV2(
   isError: Boolean = false,
   inputTransformation: InputTransformation? = null,
   textStyle: TextStyle = TextStyle.Default,
-  shape: Shape = TextFieldDefaults.TextFieldShape,
+  shape: Shape = RoundedCornerShape(12.dp),
   keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
   onKeyboardAction: KeyboardActionHandler? = null,
   lineLimits: TextFieldLineLimits = TextFieldLineLimits.Default,
@@ -94,15 +95,26 @@ fun KurobaComposeTextFieldV2(
   CompositionLocalProvider(LocalTextSelectionColors provides textSelectionColors) {
     val textFontSize = collectTextFontSize(defaultFontSize = fontSize)
     val colors = chanTheme.textFieldColors()
-    val textColor = textStyle.color.takeOrElse { colors.textColor(enabled).value }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val resolvedTextColor = when {
+      !enabled -> colors.disabledTextColor
+      isError -> colors.errorTextColor
+      isFocused -> colors.focusedTextColor
+      else -> colors.unfocusedTextColor
+    }
+    val textColor = textStyle.color.takeOrElse { resolvedTextColor }
 
     val mergedTextStyle = remember(textStyle, textColor, textFontSize) {
       textStyle.merge(TextStyle(color = textColor, fontSize = textFontSize))
     }
 
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val backgroundColor by colors.backgroundColor(enabled)
-    val cursorColor by colors.cursorColor(isError)
+    val backgroundColor = when {
+      !enabled -> colors.disabledContainerColor
+      isError -> colors.errorContainerColor
+      isFocused -> colors.focusedContainerColor
+      else -> colors.unfocusedContainerColor
+    }
+    val cursorColor = if (isError) colors.errorCursorColor else colors.cursorColor
 
     BasicTextField(
       state = state,
@@ -111,7 +123,7 @@ fun KurobaComposeTextFieldV2(
           .background(backgroundColor, shape)
           .animatedHorizontalLine(
             enabled = enabled,
-            isError = false,
+            isError = isError,
             isFocused = isFocused,
             lineWidth = 2.dp
           )
@@ -138,7 +150,7 @@ fun KurobaComposeTextFieldV2(
           { label(interactionSource) }
         }
 
-        TextFieldDefaults.TextFieldDecorationBox(
+        TextFieldDefaults.DecorationBox(
           value = remember(state.text) { state.text.toString() },
           visualTransformation = VisualTransformation.None,
           innerTextField = innerTextField,
@@ -148,10 +160,11 @@ fun KurobaComposeTextFieldV2(
           trailingIcon = null,
           singleLine = lineLimits is TextFieldLineLimits.SingleLine,
           enabled = enabled,
-          isError = false,
+          isError = isError,
           interactionSource = interactionSource,
           colors = colors,
-          contentPadding = remember { PaddingValues(4.dp) }
+          contentPadding = remember { PaddingValues(4.dp) },
+          container = {}
         )
       },
       scrollState = scrollState

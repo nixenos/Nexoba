@@ -2,7 +2,11 @@ package com.github.k1rakishou.chan.features.view.media.helper
 
 import android.content.Context
 import android.net.Uri
+import com.github.k1rakishou.chan.core.cache.CacheFileType
+import com.github.k1rakishou.chan.core.cache.CacheHandler
 import com.github.k1rakishou.chan.core.concurrency.KurobaCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.github.k1rakishou.chan.core.manager.ThreadDownloadManager
 import com.github.k1rakishou.chan.features.view.media.MediaLocation
 import com.github.k1rakishou.chan.features.view.media.ViewableMedia
@@ -40,6 +44,7 @@ class ExoPlayerWrapper(
   private val context: Context,
   private val kurobaSettings: KurobaSettings,
   private val threadDownloadManager: ThreadDownloadManager,
+  private val cacheHandler: CacheHandler,
   private val cachedHttpDataSourceFactory: DataSource.Factory,
   private val fileDataSourceFactory: DataSource.Factory,
   private val contentDataSourceFactory: DataSource.Factory,
@@ -148,6 +153,21 @@ class ExoPlayerWrapper(
       }
 
       // fallthrough
+    }
+
+    // Check shared PostMediaFull disk cache (populated by ThreadAttachmentPrefetchManager / PrefetchLoader / MediaPeek)
+    val cachedMediaFile = withContext(Dispatchers.IO) {
+      val urlStr = mediaLocation.url.toString()
+      if (cacheHandler.isAlreadyDownloaded(CacheFileType.PostMediaFull, urlStr)) {
+        cacheHandler.getCacheFileOrNull(CacheFileType.PostMediaFull, urlStr)
+          ?.takeIf { it.exists() && it.length() > 0L }
+      } else {
+        null
+      }
+    }
+    if (cachedMediaFile != null) {
+      return ProgressiveMediaSource.Factory(fileDataSourceFactory)
+        .createMediaSource(MediaItem.fromUri(Uri.fromFile(cachedMediaFile)))
     }
 
     // Thread is not downloaded or the file is not cached, use regular remote video source

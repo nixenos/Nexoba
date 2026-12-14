@@ -26,7 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         card_view:cardCornerRadius="@dimen/grid_card_corner_radius"
-        card_view:cardElevation="2dp">
+        card_view:cardElevation="0dp">
 
         <com.github.k1rakishou.chan.ui.layout.FixedRatioLinearLayout
             android:id="@+id/card_content"

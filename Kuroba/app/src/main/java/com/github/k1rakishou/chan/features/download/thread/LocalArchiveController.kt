@@ -30,7 +30,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -403,8 +404,9 @@ class LocalArchiveController(
       modifier = Modifier
         .fillMaxWidth()
         .wrapContentHeight()
-        .padding(2.dp)
-        .animateItem()
+        .padding(4.dp)
+        .animateItem(),
+      shape = RoundedCornerShape(12.dp)
     ) {
       Box(
         modifier = Modifier

@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material.ProgressIndicatorDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,9 @@ class KurobaProgressDialogController(
 
     KurobaComposeCard(
       modifier = Modifier
-        .align(Alignment.Center)
+        .align(Alignment.Center),
+      shape = RoundedCornerShape(28.dp),
+      elevation = 3.dp
     ) {
       Column(
         modifier = Modifier

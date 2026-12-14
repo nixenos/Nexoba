@@ -6,12 +6,19 @@ data class NonBackupableSettingsParameters(
 
 data class ApplicationSettingsParameters(
   val applicationId: String,
-  val isTablet: Boolean,
+  val isTabletProvider: () -> Boolean,
+  val isNarrowScreenProvider: () -> Boolean = { false },
   val defaultFilterOrderName: String,
   val isDevBuild: Boolean,
   val isBetaBuild: Boolean,
   val bookmarkGridViewInfo: BookmarkGridViewInfo
 ) {
+  val isTablet: Boolean
+    get() = isTabletProvider()
+
+  val isNarrowScreen: Boolean
+    get() = isNarrowScreenProvider()
+
   fun isDevOrBetaBuild(): Boolean = isDevBuild || isBetaBuild
 
   data class BookmarkGridViewInfo(

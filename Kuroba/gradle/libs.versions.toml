@@ -7,6 +7,7 @@ kotlin = "2.3.10"
 ksp = "2.3.4"
 kotlin-coroutines = "1.10.2"
 compose = "1.10.5"
+compose-material3 = "1.4.0"
 room = "2.8.4"
 dagger = "2.59.2"
 okhttp = "5.3.2"
@@ -88,7 +89,7 @@ mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito-cor
 mockito-kotlin = { module = "com.nhaarman.mockitokotlin2:mockito-kotlin", version.ref = "mockito-kotlin" }
 powermock-module-junit4 = { module = "org.powermock:powermock-module-junit4", version.ref = "powermock" }
 powermock-api-mockito2 = { module = "org.powermock:powermock-api-mockito2", version.ref = "powermock" }
-compose-material = { module = "androidx.compose.material:material", version.ref = "compose" }
+compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
 compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose" }
 fsaf = { module = "com.github.K1rakishou:Fuck-Storage-Access-Framework", version.ref = "fsaf" }
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso-core" }

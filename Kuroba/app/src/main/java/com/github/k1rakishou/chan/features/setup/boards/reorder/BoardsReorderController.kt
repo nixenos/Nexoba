@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material.FloatingActionButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,6 +47,7 @@ import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeDraggableEl
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeErrorMessage
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeFabMargins
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeFabSize
+import com.github.k1rakishou.chan.ui.compose.components.IconTint
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeIcon
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeMessage
 import com.github.k1rakishou.chan.ui.compose.components.KurobaComposeProgressIndicator
@@ -68,7 +70,6 @@ import com.github.k1rakishou.chan.ui.compose.snackbar.SnackbarScope
 import com.github.k1rakishou.chan.ui.controller.base.BaseComposeController
 import com.github.k1rakishou.chan.ui.controller.base.DeprecatedNavigationFlags
 import com.github.k1rakishou.chan.utils.ViewModelScope
-import com.github.k1rakishou.core_themes.ThemeEngine
 import com.github.k1rakishou.model.data.descriptor.BoardDescriptor
 import com.github.k1rakishou.model.data.descriptor.SiteDescriptor
 
@@ -301,8 +302,9 @@ class BoardsReorderController(
           FloatingActionButton(
             modifier = Modifier
               .fillMaxSize(),
-            backgroundColor = chanTheme.accentColorCompose,
-            contentColor = ThemeEngine.resolveTextColor(chanTheme.accentColorCompose),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = chanTheme.primaryContainerCompose,
+            contentColor = chanTheme.onPrimaryContainerCompose,
             onClick = {
               val controller = AddBoardsController(
                 context = context,
@@ -313,7 +315,10 @@ class BoardsReorderController(
               requireNavController().pushController(controller)
             },
             content = {
-              KurobaComposeIcon(drawableId = R.drawable.ic_add_white_24dp)
+              KurobaComposeIcon(
+                drawableId = R.drawable.ic_add_white_24dp,
+                iconTint = IconTint.TintWithColor(chanTheme.onPrimaryContainerCompose)
+              )
             }
           )
         } else {

@@ -21,6 +21,7 @@ import com.github.k1rakishou.chan.core.helper.AppRestarter
 import com.github.k1rakishou.chan.core.helper.DialogFactory
 import com.github.k1rakishou.chan.core.manager.ApplicationCrashNotifier
 import com.github.k1rakishou.chan.core.manager.GlobalWindowInsetsManager
+import com.github.k1rakishou.chan.core.manager.WindowLayoutMetricsManager
 import com.github.k1rakishou.chan.ui.compose.snackbar.SnackbarScope
 import com.github.k1rakishou.chan.ui.compose.snackbar.manager.SnackbarManagerFactory
 import com.github.k1rakishou.chan.utils.FullScreenUtils.setupEdgeToEdge
@@ -64,6 +65,8 @@ class MediaViewerActivity :
   lateinit var applicationCrashNotifier: ApplicationCrashNotifier
   @Inject
   lateinit var snackbarManagerFactory: SnackbarManagerFactory
+  @Inject
+  lateinit var windowLayoutMetricsManager: WindowLayoutMetricsManager
 
   override lateinit var activityComponent: ActivityComponent
   private lateinit var viewModelComponent: ViewModelComponent
@@ -113,6 +116,7 @@ class MediaViewerActivity :
 
     globalWindowInsetsManager.listenForWindowInsetsChanges(window, null)
     globalWindowInsetsManager.updateDisplaySize(this)
+    windowLayoutMetricsManager.updateFromActivity(this)
 
     setContentView(mediaViewerController.view)
     pushControllerIntoStack(mediaViewerController)
@@ -253,6 +257,20 @@ class MediaViewerActivity :
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
+
+    if (::themeEngine.isInitialized) {
+      themeEngine.refreshDynamicThemeIfChanged(this)
+      if (!kurobaSettings.application.ignoreDarkNightMode.readBlocking()) {
+        when (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
+          Configuration.UI_MODE_NIGHT_YES -> themeEngine.switchTheme(switchToDarkTheme = true)
+          Configuration.UI_MODE_NIGHT_NO -> themeEngine.switchTheme(switchToDarkTheme = false)
+        }
+      }
+    }
+
+    if (::windowLayoutMetricsManager.isInitialized) {
+      windowLayoutMetricsManager.updateFromActivity(this)
+    }
 
     globalWindowInsetsManager.updateDisplaySize(this)
   }
